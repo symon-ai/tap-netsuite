@@ -11,7 +11,7 @@
     "replication: incremental replication column.",
     "where: static filters.",
     "lineSign: -1 where SuiteQL stores line amounts negated (sales transactions).",
-    "fields: how to read each catalog field in SuiteQL, keyed by displayName (kind: column, ref, mainlineRef, joinColumn, customFields, transactionLines, unsupported; optional: null instead of failing when the account can't read it).",
+    "fields: how to read each catalog field in SuiteQL, keyed by displayName (kind: column, ref, mainlineRef, customFields, transactionLines, unsupported).",
     "_transactionLineFields: [SOAP line field, transactionline column, kind] for item lists."
   ],
   "_transactionLineFields": [
@@ -331,8 +331,7 @@
       "UpdateExistingPrices": {
         "kind": "column",
         "expr": "updateexistingprices",
-        "derived": true,
-        "optional": true
+        "derived": true
       }
     }
   },
@@ -363,8 +362,7 @@
       },
       "InclInFxRateUpdates": {
         "kind": "column",
-        "expr": "inclinfxrateupdates",
-        "optional": true
+        "expr": "inclinfxrateupdates"
       },
       "IsInactive": {
         "kind": "column",
@@ -396,14 +394,12 @@
       "Department": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "Class": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "Currency": {
         "kind": "ref",
@@ -416,8 +412,7 @@
       "BillingAccount": {
         "kind": "ref",
         "column": "billingaccount",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "Entity": {
         "kind": "ref",
@@ -461,8 +456,7 @@
       "DiscountItem": {
         "kind": "ref",
         "column": "discountitem",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "DiscountRate": {
         "kind": "column",
@@ -513,13 +507,6 @@
     "where": [
       "t.recordtype = 'customerpayment'"
     ],
-    "joinColumns": {
-      "Balance": {
-        "column": "entity",
-        "table": "customer",
-        "expr": "balance"
-      }
-    },
     "fields": {
       "Id": {
         "kind": "column",
@@ -541,10 +528,8 @@
         "kind": "unsupported"
       },
       "Balance": {
-        "kind": "joinColumn",
-        "column": "entity",
-        "table": "customer",
-        "expr": "balance"
+        "kind": "unsupported",
+        "reason": "SOAP's balance is the customer's balance, which would need a join to the customer table; not mapped"
       },
       "CcName": {
         "kind": "column",
@@ -604,7 +589,7 @@
       },
       "Payment": {
         "kind": "column",
-        "expr": "foreigntotal"
+        "expr": "amount"
       },
       "PaymentMethodRef": {
         "kind": "ref",
@@ -658,14 +643,12 @@
       "DepartmentRef": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "ClassRef": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "CurrencyRef": {
         "kind": "ref",
@@ -738,14 +721,12 @@
       "DepartmentRef": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "ClassRef": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "CurrencyRef": {
         "kind": "ref",
@@ -823,8 +804,7 @@
       "ClassRef": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "CreatedDate": {
         "kind": "column",
@@ -838,8 +818,7 @@
       "DepartmentRef": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "InventoryList": {
         "kind": "transactionLines",
@@ -903,14 +882,12 @@
       "AdjLocationRef": {
         "kind": "mainlineRef",
         "column": "location",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "ClassRef": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "CreatedDate": {
         "kind": "column",
@@ -924,14 +901,12 @@
       "CustomFormRef": {
         "kind": "ref",
         "column": "customform",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "DepartmentRef": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "EstimatedTotalValue": {
         "kind": "column",
@@ -1101,8 +1076,7 @@
       "Class": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "ContribPct": {
         "kind": "column",
@@ -1160,8 +1134,7 @@
       "Department": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "DiscountItem": {
         "kind": "column",
@@ -1563,8 +1536,7 @@
       "SalesRep": {
         "kind": "ref",
         "column": "employee",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "SalesTeamList": {
         "kind": "unsupported",
@@ -1857,8 +1829,7 @@
       "Class": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "ContribPct": {
         "kind": "column",
@@ -1901,8 +1872,7 @@
       "Department": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "DiscountItem": {
         "kind": "column",
@@ -2117,8 +2087,7 @@
       "SalesRep": {
         "kind": "ref",
         "column": "employee",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "SalesTeamList": {
         "kind": "unsupported",
@@ -2324,8 +2293,7 @@
       "Class": {
         "kind": "mainlineRef",
         "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "CreatedDate": {
         "kind": "column",
@@ -2358,8 +2326,7 @@
       "Department": {
         "kind": "mainlineRef",
         "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output",
-        "optional": true
+        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "DueDate": {
         "kind": "column",
@@ -2783,8 +2750,7 @@
         "kind": "ref",
         "column": "currency",
         "table": "currency",
-        "nameColumn": "name",
-        "optional": true
+        "nameColumn": "name"
       },
       "CustomFieldList": {
         "kind": "customFields",
