@@ -35,7 +35,11 @@ def sql_literal(value):
 
 
 def where_clause(predicates):
-    """' WHERE (a) AND (b)', or '' with no predicates. Parenthesized so an OR can't leak."""
+    """Build the WHERE clause from the pagination, last-modified date and stream filters.
+
+    Returns '' if there are none. Each filter is wrapped in parentheses so one containing
+    OR can't bypass the others.
+    """
     if not predicates:
         return ''
     return ' WHERE ' + ' AND '.join(f'({predicate})' for predicate in predicates)
@@ -196,7 +200,11 @@ class SuiteQLClient:
             self.token_manager.invalidate()
 
     def _wait_for_turn(self):
-        """Sleep until REQUEST_INTERVAL_SECONDS have passed since the previous request."""
+        """Sleep until REQUEST_INTERVAL_SECONDS have passed since the previous request.
+
+        Spacing requests out keeps NetSuite from rejecting them for exceeding the account's
+        concurrent request limit (429).
+        """
         if self._last_request_at is not None:
             remaining = REQUEST_INTERVAL_SECONDS - (time.monotonic() - self._last_request_at)
             if remaining > 0:
@@ -241,17 +249,13 @@ class SuiteQLClient:
                        'account at once. Wait for other imports or integrations using this NetSuite '
                        'account to finish and try again, or raise the limit under Setup > Integration > '
                        'Integration Management > Integration Governance.')
-        elif status == 400:
-            # Usually a selected field the role can't read, or one the account doesn't have.
-            code = 'netSuite.NetSuiteInvalidQuery'
-            message = (f'NetSuite could not read a selected field from: {tables}. Check that the integration '
-                       'role has access to these records and fields, or deselect the affected columns.')
-        elif status >= 500:
-            # NetSuite also answers 500 for a column that doesn't exist, rather than a 400.
-            code = 'netSuite.NetSuiteQueryFailed'
-            message = (f'NetSuite had an internal error ({status}) while reading from: {tables}. This is '
-                       'usually caused by one of the selected columns; deselecting recently added or custom '
-                       'columns for this table may resolve it.')
+        elif status == 400 or status >= 500:
+            # An invalid query (NetSuite answers 500 for an unknown column) is a tap bug the user
+            # can't fix, so the details stay in the log above.
+            return SymonException(
+                'NetSuite could not complete the import. Please try again, or contact support if it continues.',
+                'netSuite.NetSuiteInvalidQuery' if status == 400 else 'netSuite.NetSuiteQueryFailed'
+            )
         else:
             code = 'netSuite.NetSuiteQueryFailed'
             message = f'NetSuite returned an unexpected error ({status}) while reading from: {tables}.'

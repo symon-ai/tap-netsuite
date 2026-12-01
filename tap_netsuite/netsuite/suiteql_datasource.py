@@ -41,10 +41,12 @@ TRANSACTION_LINE_FIELDS = _RAW_STREAM_METADATA['_transactionLineFields']
 
 
 def _is_line_type(line, line_type):
-    if line_type is None:
-        return True
     has_item = (line.get('item') or {}).get('id') is not None
-    return has_item if line_type == 'item' else not has_item
+    if line_type == 'item':
+        return has_item
+    if line_type == 'expense':
+        return not has_item
+    return True
 
 
 def _select_ref(select, id_key, name_key, column):

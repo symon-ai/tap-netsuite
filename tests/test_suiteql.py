@@ -400,32 +400,36 @@ class TestQueryErrors(unittest.TestCase):
         self.assertIn('transaction, transactionline', str(error))
         self.assertIn('Permission denied', str(error))
 
-    def test_bad_field_error_names_tables_and_detail(self):
-        error = self.query_error(400, "Field 'class' for record 'transactionLine' was not found.")
+    def test_invalid_query_error_is_generic_and_details_only_logged(self):
+        with self.assertLogs(level='ERROR') as logs:
+            error = self.query_error(400, "Field 'class' for record 'transactionLine' was not found.")
         self.assertEqual(error.code, 'netSuite.NetSuiteInvalidQuery')
-        self.assertIn('transaction, transactionline', str(error))
-        self.assertIn("Field 'class'", str(error))
-        self.assertNotIn('contact support', str(error))
+        self.assertIn('contact support', str(error))
+        self.assertNotIn('transaction', str(error))
+        self.assertNotIn("Field 'class'", str(error))
+        self.assertIn("Field 'class'", logs.output[0])
+        self.assertIn(self.SQL, logs.output[0])
 
-    def test_internal_error_names_tables_record_type_and_error_id(self):
+    def test_internal_error_is_generic_and_details_only_logged(self):
         sql = "SELECT t.id AS keycol FROM transaction t WHERE (t.recordtype = 'invoice') ORDER BY t.id ASC"
-        error = SuiteQLClient._query_error(response(500, {'o:errorDetails': [{
-            'detail': 'An unexpected error occurred. Error ID: mx4uqnej1hufp6tltlxg6',
-            'o:errorCode': 'UNEXPECTED_ERROR'}]}), sql)
+        with self.assertLogs(level='ERROR') as logs:
+            error = SuiteQLClient._query_error(response(500, {'o:errorDetails': [{
+                'detail': 'An unexpected error occurred. Error ID: mx4uqnej1hufp6tltlxg6',
+                'o:errorCode': 'UNEXPECTED_ERROR'}]}), sql)
         self.assertEqual(error.code, 'netSuite.NetSuiteQueryFailed')
-        self.assertIn('internal error (500) while reading from: transaction (invoice)', str(error))
-        self.assertIn('Error ID: mx4uqnej1hufp6tltlxg6', str(error))
-        self.assertIn('NetSuite error code: UNEXPECTED_ERROR', str(error))
-        self.assertEqual(error.details['query'], sql)
-        self.assertEqual(error.details['status'], 500)
+        self.assertNotIn('invoice', str(error))
+        self.assertNotIn('mx4uqnej1hufp6tltlxg6', str(error))
+        self.assertIn('Error ID: mx4uqnej1hufp6tltlxg6', logs.output[0])
+        self.assertIn('UNEXPECTED_ERROR', logs.output[0])
+        self.assertIn(sql, logs.output[0])
 
-    def test_error_without_a_body_still_names_tables(self):
+    def test_error_without_a_body_is_generic(self):
         resp = response(502)
         resp.json.side_effect = ValueError('not json')
-        error = SuiteQLClient._query_error(resp, self.SQL)
-        self.assertIn('transaction, transactionline', str(error))
-        self.assertNotIn('NetSuite reported', str(error))
-        self.assertEqual(error.details['netSuiteDetail'], '')
+        with self.assertLogs(level='ERROR'):
+            error = SuiteQLClient._query_error(resp, self.SQL)
+        self.assertEqual(error.code, 'netSuite.NetSuiteQueryFailed')
+        self.assertIn('contact support', str(error))
 
     def test_unexpected_status_names_tables(self):
         error = self.query_error(404, 'Not found')
