@@ -3,7 +3,7 @@ import os
 import singer
 from typing import Dict
 import singer.utils as singer_utils
-from singer import metadata, metrics
+from singer import metadata
 from tap_netsuite.netsuite.exceptions import SymonException
 from tap_netsuite.netsuite.soap import Soap
 from tap_netsuite.netsuite.suiteql_datasource import SuiteQLDataSource

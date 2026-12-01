@@ -1,0 +1,14 @@
+{
+    "ns_account": "3016132",
+    "ns_auth_method": "tba",
+    "ns_consumer_key": "8ff13c7abe912cff2fe4fc4dd4977f06e525d35af587686a8b7e7dd900bf0c85",
+    "ns_consumer_secret": "65451850dd5aaa1d96e61e94b0417fbb4c8b73cad3d75130bf97d5b0687e0a3d",
+    "ns_token_key": "262ff057f398ca50f3de13957fd444608222db4abfb8e168d3c4a44a2cfc5fef",
+    "ns_token_secret": "a57eadc1a70abddf8f342341e16d910a601e4140c32bfb043b656279a6c5ffc3",
+    "select_fields_by_default": true,
+    "start_date": "1900-01-01T00:00:00Z",
+    "error_file_path": "./extract/0901e258-e8fb-44ad-888c-237bae27bfb7/roWekGC9_8BR/jtxbBzZlotaiLVWCzHTSY/tapError.json",
+    "error_start_marker": "[tap_error_start]",
+    "erro_end_marker": "[tap_error_end]"
+}
+    

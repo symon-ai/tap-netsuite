@@ -42,11 +42,11 @@ def where_clause(predicates):
 
 
 def incremental_predicate(column, start_date):
-    """Last-modified filter in UTC, since TO_DATE has no time zone."""
+    """Last-modified filter with an explicit UTC offset, since columns are in account-local time."""
     if not start_date:
         return None
     timestamp = singer_utils.strptime_to_utc(str(start_date)).strftime('%Y-%m-%d %H:%M:%S')
-    return f"{column} >= TO_DATE('{timestamp}', 'YYYY-MM-DD HH24:MI:SS')"
+    return f"{column} >= TO_TIMESTAMP_TZ('{timestamp} +00:00', 'YYYY-MM-DD HH24:MI:SS TZH:TZM')"
 
 
 class SuiteQLQuery:
@@ -65,12 +65,11 @@ class SuiteQLQuery:
     KEY_ALIAS = 'keycol'
     TIEBREAK_ALIAS = 'tiebreakcol'
 
-    def __init__(self, select, from_clause, key_column='id', where=None, key_alias=None,
-                 tiebreak_column=None):
+    def __init__(self, select, from_clause, key_column='id', where=None, tiebreak_column=None):
         self.select = dict(select)
         self.from_clause = from_clause
         self.key_column = key_column
-        self.key_alias = key_alias or self.KEY_ALIAS
+        self.key_alias = self.KEY_ALIAS
         # For keys that aren't unique on their own, e.g. transactionline.transaction.
         self.tiebreak_column = tiebreak_column
         self.where = list(where or [])
@@ -122,13 +121,26 @@ class SuiteQLClient:
         self.page_size = min(page_size, MAX_PAGE_SIZE)
         self._last_request_at = None
 
-    @property
-    def query_url(self):
-        return f'{service_base_url(self.account_id)}{QUERY_PATH}'
-
     def execute(self, sql, limit=None):
         """Run one query and return its first page of rows."""
-        return self._post(sql, limit=limit)
+        try:
+            response = self._request(
+                self.session.post, QUERY_PATH,
+                {'Content-Type': 'application/json', 'Prefer': 'transient'},
+                # offset stays 0; paging is done in the WHERE clause (see SuiteQLQuery).
+                params={'limit': min(limit or self.page_size, MAX_PAGE_SIZE), 'offset': 0},
+                json={'q': sql}
+            )
+        except requests.exceptions.Timeout as e:
+            raise SymonException(
+                'The NetSuite query timed out. Narrowing the import start date usually resolves '
+                'this by reducing the amount of data scanned.',
+                'netSuite.NetSuiteQueryTimeout'
+            ) from e
+
+        if response.status_code == 200:
+            return response.json().get('items') or []
+        raise self._query_error(response, sql)
 
     def iter_pages(self, query):
         """Yield every page of a query until NetSuite runs out of rows."""
@@ -136,7 +148,7 @@ class SuiteQLClient:
         while True:
             sql = query.render(after_key=after_key)
             LOGGER.debug('SuiteQL: %s', sql)
-            items = self._post(sql)
+            items = self.execute(sql)
             if not items:
                 return
             yield items
@@ -155,13 +167,9 @@ class SuiteQLClient:
 
     def record_field_names(self, record_type):
         """Every field NetSuite defines for a REST record type, including custom fields."""
-        self._wait_for_turn()
-        response = self.session.get(
-            f'{service_base_url(self.account_id)}{METADATA_CATALOG_PATH}/{record_type}',
-            # JSON Schema lists each field under "properties", whether or not any row has a value.
-            headers=self._headers(Accept='application/schema+json'),
-            timeout=REQUEST_TIMEOUT_SECONDS
-        )
+        # JSON Schema lists each field under "properties", whether or not any row has a value.
+        response = self._request(self.session.get, f'{METADATA_CATALOG_PATH}/{record_type}',
+                                 {'Accept': 'application/schema+json'})
         if response.status_code != 200:
             raise SymonException(
                 f'NetSuite returned {response.status_code} for the {record_type} record metadata.',
@@ -169,23 +177,23 @@ class SuiteQLClient:
             )
         return list((response.json().get('properties') or {}).keys())
 
-    def _headers(self, **extra):
-        return {'Authorization': f'Bearer {self.token_manager.access_token()}', **extra}
-
-    def _post(self, sql, limit=None):
-        """Send one SuiteQL request and return its rows.
+    def _request(self, send, path, headers, **kwargs):
+        """Send one request with `send` (session.post or session.get) and return the response.
 
         Failures are not retried here; the app retries the whole import. The one exception
         is a 401: the cached access token may have been revoked, so refresh it and resend once.
         """
-        response = self._send(sql, limit)
-        if response.status_code == 401:
+        for attempt in (1, 2):
+            self._wait_for_turn()
+            response = send(
+                f'{service_base_url(self.account_id)}{path}',
+                headers={'Authorization': f'Bearer {self.token_manager.access_token()}', **headers},
+                timeout=REQUEST_TIMEOUT_SECONDS,
+                **kwargs
+            )
+            if response.status_code != 401 or attempt == 2:
+                return response
             self.token_manager.invalidate()
-            response = self._send(sql, limit)
-
-        if response.status_code == 200:
-            return response.json().get('items') or []
-        raise self._query_error(response, sql)
 
     def _wait_for_turn(self):
         """Sleep until REQUEST_INTERVAL_SECONDS have passed since the previous request."""
@@ -195,24 +203,6 @@ class SuiteQLClient:
                 time.sleep(remaining)
         self._last_request_at = time.monotonic()
 
-    def _send(self, sql, limit):
-        self._wait_for_turn()
-        try:
-            return self.session.post(
-                self.query_url,
-                # offset stays 0; paging is done in the WHERE clause (see SuiteQLQuery).
-                params={'limit': min(limit or self.page_size, MAX_PAGE_SIZE), 'offset': 0},
-                json={'q': sql},
-                headers=self._headers(**{'Content-Type': 'application/json', 'Prefer': 'transient'}),
-                timeout=REQUEST_TIMEOUT_SECONDS
-            )
-        except requests.exceptions.Timeout as e:
-            raise SymonException(
-                'The NetSuite query timed out. Narrowing the import start date usually resolves '
-                'this by reducing the amount of data scanned.',
-                'netSuite.NetSuiteQueryTimeout'
-            ) from e
-
     @staticmethod
     def _query_error(response, sql):
         """Turn a failed response into the exception shown to the user."""
@@ -220,43 +210,54 @@ class SuiteQLClient:
             body = response.json()
         except ValueError:
             body = {}
-        details = body.get('o:errorDetails') or []
-        detail = '; '.join(filter(None, (item.get('detail') for item in details))) or body.get('detail', '')
+        error_items = body.get('o:errorDetails') or []
+        detail = '; '.join(filter(None, (item.get('detail') for item in error_items))) or body.get('detail', '')
+        error_codes = ', '.join(dict.fromkeys(filter(None, (item.get('o:errorCode') for item in error_items))))
         status = response.status_code
-        LOGGER.error('SuiteQL request failed (%s): %s | query: %s', status, detail, sql)
+        LOGGER.error('SuiteQL request failed (%s %s): %s | query: %s', status, error_codes, detail, sql)
 
         if status == 401:
             return SymonException(
                 'NetSuite rejected the access token. Please reconnect and try again.',
                 'netSuite.NetSuiteOAuthFailed'
             )
-        # Name the tables so the user can grant the role access or deselect the columns.
+        # Name the tables (and transaction type) so the user knows which records to look at.
         tables = ', '.join(dict.fromkeys(re.findall(r'\b(?:FROM|JOIN)\s+(\w+)', sql, re.IGNORECASE)))
+        record_types = ', '.join(dict.fromkeys(re.findall(r"recordtype\s*=\s*'(\w+)'", sql, re.IGNORECASE)))
+        if record_types:
+            tables = f'{tables} ({record_types})'
         reported = f' NetSuite reported: {detail}' if detail else ''
+        if error_codes:
+            reported += f' (NetSuite error code: {error_codes})'
 
         if status == 403:
-            return SymonException(
-                f'The NetSuite role mapped to this integration does not have access to: {tables}. '
-                'Grant the role permission to these records (and REST Web Services), '
-                f'or deselect the affected columns.{reported}',
-                'netSuite.NetSuiteInsufficientPermissions'
-            )
-        if status == 429:
-            return SymonException(
-                'NetSuite rejected the request because too many requests are running on this '
-                'account at once. Wait for other imports or integrations using this NetSuite '
-                'account to finish and try again, or raise the limit under Setup > Integration > '
-                f'Integration Management > Integration Governance.{reported}',
-                'netSuite.NetSuiteConcurrencyLimitExceeded'
-            )
-        if status == 400:
+            code = 'netSuite.NetSuiteInsufficientPermissions'
+            message = (f'The NetSuite role mapped to this integration does not have access to: {tables}. '
+                       'Grant the role permission to these records (and REST Web Services), '
+                       'or deselect the affected columns.')
+        elif status == 429:
+            code = 'netSuite.NetSuiteConcurrencyLimitExceeded'
+            message = ('NetSuite rejected the request because too many requests are running on this '
+                       'account at once. Wait for other imports or integrations using this NetSuite '
+                       'account to finish and try again, or raise the limit under Setup > Integration > '
+                       'Integration Management > Integration Governance.')
+        elif status == 400:
             # Usually a selected field the role can't read, or one the account doesn't have.
-            return SymonException(
-                f'NetSuite could not read a selected field from: {tables}. Check that the integration '
-                f'role has access to these records and fields, or deselect the affected columns.{reported}',
-                'netSuite.NetSuiteInvalidQuery'
-            )
-        return SymonException(
-            f'NetSuite returned an unexpected error ({status}): {detail}',
-            'netSuite.NetSuiteQueryFailed'
-        )
+            code = 'netSuite.NetSuiteInvalidQuery'
+            message = (f'NetSuite could not read a selected field from: {tables}. Check that the integration '
+                       'role has access to these records and fields, or deselect the affected columns.')
+        elif status >= 500:
+            # NetSuite also answers 500 for a column that doesn't exist, rather than a 400.
+            code = 'netSuite.NetSuiteQueryFailed'
+            message = (f'NetSuite had an internal error ({status}) while reading from: {tables}. This is '
+                       'usually caused by one of the selected columns; deselecting recently added or custom '
+                       'columns for this table may resolve it.')
+        else:
+            code = 'netSuite.NetSuiteQueryFailed'
+            message = f'NetSuite returned an unexpected error ({status}) while reading from: {tables}.'
+
+        # The details are kept out of the message but saved to the error file for support.
+        return SymonException(message + reported, code, {
+            'status': status, 'tables': tables, 'netSuiteErrorCodes': error_codes,
+            'netSuiteDetail': detail, 'query': sql
+        })

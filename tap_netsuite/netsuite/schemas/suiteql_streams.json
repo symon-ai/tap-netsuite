@@ -5,13 +5,12 @@
     "",
     "table: source table.",
     "alias: primary table alias.",
-    "recordType: REST record type whose metadata lists custom fields.",
-    "recordTypes: list form of recordType, for tables spanning several record types (Items).",
+    "recordTypes: REST record types whose metadata lists custom fields (Items spans several).",
     "keyColumn: key used for pagination.",
     "replication: incremental replication column.",
     "where: static filters.",
     "lineSign: -1 where SuiteQL stores line amounts negated (sales transactions).",
-    "fields: how to read each catalog field in SuiteQL, keyed by displayName (kind: column, ref, mainlineRef, customFields, transactionLines, unsupported).",
+    "fields: how to read each catalog field in SuiteQL, keyed by displayName (kind: column, ref, mainline, customFields, transactionLines, unsupported).",
     "_transactionLineFields: [SOAP line field, transactionline column, kind] for item lists."
   ],
   "_transactionLineFields": [
@@ -94,7 +93,9 @@
   "_transactionLineFieldsNote": "best-effort mapping from NetSuite docs; not verified against SOAP output",
   "Customer": {
     "table": "customer",
-    "recordType": "customer",
+    "recordTypes": [
+      "customer"
+    ],
     "alias": "c",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -102,8 +103,7 @@
     "fields": {
       "Taxable": {
         "kind": "column",
-        "expr": "taxable",
-        "derived": true
+        "expr": "taxable"
       },
       "Id": {
         "kind": "column",
@@ -111,8 +111,7 @@
       },
       "lastModifiedDate": {
         "kind": "column",
-        "expr": "lastmodifieddate",
-        "derived": true
+        "expr": "lastmodifieddate"
       },
       "Name": {
         "kind": "column",
@@ -124,13 +123,11 @@
       },
       "Email": {
         "kind": "column",
-        "expr": "email",
-        "derived": true
+        "expr": "email"
       },
       "DateCreated": {
         "kind": "column",
-        "expr": "datecreated",
-        "derived": true
+        "expr": "datecreated"
       },
       "Subsidiary": {
         "kind": "ref",
@@ -144,7 +141,9 @@
   },
   "Accounts": {
     "table": "account",
-    "recordType": "account",
+    "recordTypes": [
+      "account"
+    ],
     "alias": "a",
     "keyColumn": "id",
     "replication": null,
@@ -173,8 +172,7 @@
       },
       "Description": {
         "kind": "column",
-        "expr": "description",
-        "derived": true
+        "expr": "description"
       },
       "CurrencyRef": {
         "kind": "ref",
@@ -192,7 +190,9 @@
   },
   "Vendors": {
     "table": "vendor",
-    "recordType": "vendor",
+    "recordTypes": [
+      "vendor"
+    ],
     "alias": "v",
     "keyColumn": "id",
     "replication": null,
@@ -216,33 +216,27 @@
       },
       "CompanyName": {
         "kind": "column",
-        "expr": "companyname",
-        "derived": true
+        "expr": "companyname"
       },
       "LegalName": {
         "kind": "column",
-        "expr": "legalname",
-        "derived": true
+        "expr": "legalname"
       },
       "IsPerson": {
         "kind": "column",
-        "expr": "isperson",
-        "derived": true
+        "expr": "isperson"
       },
       "Phone": {
         "kind": "column",
-        "expr": "phone",
-        "derived": true
+        "expr": "phone"
       },
       "FirstName": {
         "kind": "column",
-        "expr": "firstname",
-        "derived": true
+        "expr": "firstname"
       },
       "LastName": {
         "kind": "column",
-        "expr": "lastname",
-        "derived": true
+        "expr": "lastname"
       },
       "EntityId": {
         "kind": "column",
@@ -256,7 +250,9 @@
   },
   "Classifications": {
     "table": "classification",
-    "recordType": "classification",
+    "recordTypes": [
+      "classification"
+    ],
     "alias": "cl",
     "keyColumn": "id",
     "replication": null,
@@ -275,25 +271,23 @@
       },
       "includeChildren": {
         "kind": "column",
-        "expr": "includechildren",
-        "derived": true
+        "expr": "includechildren"
       },
       "isInactive": {
         "kind": "column",
-        "expr": "isinactive",
-        "derived": true
+        "expr": "isinactive"
       },
       "name": {
         "kind": "column",
-        "expr": "name",
-        "derived": true
+        "expr": "name"
       },
       "parent": {
         "kind": "ref",
         "column": "parent"
       },
       "subsidiaryList": {
-        "kind": "unsupported"
+        "kind": "ref",
+        "column": "subsidiary"
       }
     }
   },
@@ -310,28 +304,23 @@
       },
       "Discountpct": {
         "kind": "column",
-        "expr": "discountpct",
-        "derived": true
+        "expr": "discountpct"
       },
       "IsInactive": {
         "kind": "column",
-        "expr": "isinactive",
-        "derived": true
+        "expr": "isinactive"
       },
       "IsOnline": {
         "kind": "column",
-        "expr": "isonline",
-        "derived": true
+        "expr": "isonline"
       },
       "Name": {
         "kind": "column",
-        "expr": "name",
-        "derived": true
+        "expr": "name"
       },
       "UpdateExistingPrices": {
-        "kind": "column",
-        "expr": "updateexistingprices",
-        "derived": true
+        "kind": "unsupported",
+        "reason": "not exposed to SuiteQL (NOT_EXPOSED)"
       }
     }
   },
@@ -344,8 +333,7 @@
     "fields": {
       "Name": {
         "kind": "column",
-        "expr": "name",
-        "derived": true
+        "expr": "name"
       },
       "IsBaseCurrency": {
         "kind": "column",
@@ -353,32 +341,31 @@
       },
       "ExchangeRate": {
         "kind": "column",
-        "expr": "exchangerate",
-        "derived": true
+        "expr": "exchangerate"
       },
       "Id": {
         "kind": "column",
         "expr": "id"
       },
       "InclInFxRateUpdates": {
-        "kind": "column",
-        "expr": "inclinfxrateupdates"
+        "kind": "unsupported",
+        "reason": "not a column on the SuiteQL currency table"
       },
       "IsInactive": {
         "kind": "column",
-        "expr": "isinactive",
-        "derived": true
+        "expr": "isinactive"
       },
       "Symbol": {
         "kind": "column",
-        "expr": "symbol",
-        "derived": true
+        "expr": "symbol"
       }
     }
   },
   "Invoice": {
     "table": "transaction",
-    "recordType": "invoice",
+    "recordTypes": [
+      "invoice"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -392,14 +379,12 @@
         "expr": "id"
       },
       "Department": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "Class": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "Currency": {
         "kind": "ref",
@@ -424,8 +409,7 @@
       },
       "DueDate": {
         "kind": "column",
-        "expr": "duedate",
-        "derived": true
+        "expr": "duedate"
       },
       "LastModDate": {
         "kind": "column",
@@ -445,13 +429,11 @@
       },
       "DiscountAmount": {
         "kind": "column",
-        "expr": "discountamount",
-        "derived": true
+        "expr": "discountamount"
       },
       "DiscountDate": {
         "kind": "column",
-        "expr": "discountdate",
-        "derived": true
+        "expr": "discountdate"
       },
       "DiscountItem": {
         "kind": "ref",
@@ -460,8 +442,7 @@
       },
       "DiscountRate": {
         "kind": "column",
-        "expr": "discountrate",
-        "derived": true
+        "expr": "discountrate"
       },
       "DiscountTotal": {
         "kind": "column",
@@ -478,19 +459,16 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "derived": true,
         "display": true,
         "stripPrefix": true
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -500,7 +478,9 @@
   },
   "CustomerPayments": {
     "table": "transaction",
-    "recordType": "customerPayment",
+    "recordTypes": [
+      "customerPayment"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -533,24 +513,20 @@
       },
       "CcName": {
         "kind": "column",
-        "expr": "ccname",
-        "derived": true
+        "expr": "ccname"
       },
       "CcNumber": {
         "kind": "column",
-        "expr": "ccnumber",
-        "derived": true
+        "expr": "ccnumber"
       },
       "Cleared": {
         "kind": "column",
         "expr": "cleared",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "ClearedDate": {
         "kind": "column",
-        "expr": "cleareddate",
-        "derived": true
+        "expr": "cleareddate"
       },
       "ConsolidateBalance": {
         "kind": "unsupported",
@@ -570,13 +546,11 @@
       },
       "ExchangeRate": {
         "kind": "column",
-        "expr": "exchangerate",
-        "derived": true
+        "expr": "exchangerate"
       },
       "ExternalId": {
         "kind": "column",
-        "expr": "externalid",
-        "derived": true
+        "expr": "externalid"
       },
       "IsRecurringPayment": {
         "kind": "unsupported",
@@ -584,8 +558,7 @@
       },
       "LastModifiedDate": {
         "kind": "column",
-        "expr": "lastmodifieddate",
-        "derived": true
+        "expr": "lastmodifieddate"
       },
       "Payment": {
         "kind": "column",
@@ -602,7 +575,6 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "derived": true,
         "display": true,
         "stripPrefix": true
       },
@@ -612,13 +584,11 @@
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -628,7 +598,9 @@
   },
   "VendorBills": {
     "table": "transaction",
-    "recordType": "vendorBill",
+    "recordTypes": [
+      "vendorBill"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -641,14 +613,12 @@
         "expr": "id"
       },
       "DepartmentRef": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "ClassRef": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "CurrencyRef": {
         "kind": "ref",
@@ -664,23 +634,19 @@
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "TranNum": {
         "kind": "column",
-        "expr": "transactionnumber",
-        "derived": true
+        "expr": "transactionnumber"
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "DateCreated": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "LastModDate": {
         "kind": "column",
@@ -688,13 +654,11 @@
       },
       "Total": {
         "kind": "column",
-        "expr": "usertotal",
-        "derived": true
+        "expr": "usertotal"
       },
       "Status": {
         "kind": "column",
         "expr": "status",
-        "derived": true,
         "display": true,
         "stripPrefix": true
       },
@@ -706,7 +670,9 @@
   },
   "VendorPayment": {
     "table": "transaction",
-    "recordType": "vendorPayment",
+    "recordTypes": [
+      "vendorPayment"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -719,14 +685,12 @@
         "expr": "id"
       },
       "DepartmentRef": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "ClassRef": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "CurrencyRef": {
         "kind": "ref",
@@ -742,23 +706,19 @@
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "TranNum": {
         "kind": "column",
-        "expr": "transactionnumber",
-        "derived": true
+        "expr": "transactionnumber"
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "DateCreated": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "LastModDate": {
         "kind": "column",
@@ -766,18 +726,15 @@
       },
       "Balance": {
         "kind": "column",
-        "expr": "balance",
-        "derived": true
+        "expr": "balance"
       },
       "Amount": {
         "kind": "column",
-        "expr": "total",
-        "derived": true
+        "expr": "total"
       },
       "Status": {
         "kind": "column",
         "expr": "status",
-        "derived": true,
         "display": true,
         "stripPrefix": true
       },
@@ -789,7 +746,9 @@
   },
   "InventoryTransfer": {
     "table": "transaction",
-    "recordType": "inventoryTransfer",
+    "recordTypes": [
+      "inventoryTransfer"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -802,23 +761,20 @@
         "expr": "id"
       },
       "ClassRef": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "CreatedDate": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "CustomFieldList": {
         "kind": "customFields",
         "prefix": "custbody"
       },
       "DepartmentRef": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "InventoryList": {
         "kind": "transactionLines",
@@ -834,8 +790,7 @@
       },
       "Memo": {
         "kind": "column",
-        "expr": "memo",
-        "derived": true
+        "expr": "memo"
       },
       "PostingPeriodRef": {
         "kind": "ref",
@@ -847,13 +802,11 @@
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "TransferLocationRef": {
         "kind": "ref",
@@ -863,7 +816,9 @@
   },
   "InventoryAdjustment": {
     "table": "transaction",
-    "recordType": "inventoryAdjustment",
+    "recordTypes": [
+      "inventoryAdjustment"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -880,19 +835,16 @@
         "column": "account"
       },
       "AdjLocationRef": {
-        "kind": "mainlineRef",
-        "column": "location",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "ref",
+        "column": "location"
       },
       "ClassRef": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "CreatedDate": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "CustomerRef": {
         "kind": "ref",
@@ -904,14 +856,12 @@
         "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
       },
       "DepartmentRef": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "EstimatedTotalValue": {
         "kind": "column",
-        "expr": "estimatedtotalvalue",
-        "derived": true
+        "expr": "estimatedtotalvalue"
       },
       "LastModDate": {
         "kind": "column",
@@ -923,8 +873,7 @@
       },
       "Memo": {
         "kind": "column",
-        "expr": "memo",
-        "derived": true
+        "expr": "memo"
       },
       "PostingPeriodRef": {
         "kind": "ref",
@@ -936,13 +885,11 @@
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -952,7 +899,9 @@
   },
   "SalesOrders": {
     "table": "transaction",
-    "recordType": "salesOrder",
+    "recordTypes": [
+      "salesOrder"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -971,137 +920,111 @@
       },
       "ActualShipDate": {
         "kind": "column",
-        "expr": "actualshipdate",
-        "derived": true
+        "expr": "actualshipdate"
       },
       "AltHandlingCost": {
         "kind": "column",
-        "expr": "althandlingcost",
-        "derived": true
+        "expr": "althandlingcost"
       },
       "AltSalesTotal": {
         "kind": "column",
-        "expr": "altsalestotal",
-        "derived": true
+        "expr": "altsalestotal"
       },
       "AltShippingCost": {
         "kind": "column",
-        "expr": "altshippingcost",
-        "derived": true
+        "expr": "altshippingcost"
       },
       "AuthCode": {
         "kind": "column",
-        "expr": "authcode",
-        "derived": true
+        "expr": "authcode"
       },
       "Balance": {
         "kind": "column",
-        "expr": "balance",
-        "derived": true
+        "expr": "balance"
       },
       "BillAddressList": {
-        "kind": "unsupported",
-        "reason": "sublist not mapped"
+        "kind": "ref",
+        "column": "billingaddress"
       },
       "BillingAddress": {
         "kind": "column",
-        "expr": "billingaddress",
-        "derived": true
+        "expr": "billingaddress"
       },
       "BillingSchedule": {
         "kind": "column",
-        "expr": "billingschedule",
-        "derived": true
+        "expr": "billingschedule"
       },
       "CanHaveStackable": {
         "kind": "column",
-        "expr": "canhavestackable",
-        "derived": true
+        "expr": "canhavestackable"
       },
       "CcApproved": {
         "kind": "column",
-        "expr": "ccapproved",
-        "derived": true
+        "expr": "ccapproved"
       },
       "CcAvsStreetMatch": {
         "kind": "column",
-        "expr": "ccavsstreetmatch",
-        "derived": true
+        "expr": "ccavsstreetmatch"
       },
       "CcAvsZipMatch": {
         "kind": "column",
-        "expr": "ccavszipmatch",
-        "derived": true
+        "expr": "ccavszipmatch"
       },
       "CcExpireDate": {
         "kind": "column",
-        "expr": "ccexpiredate",
-        "derived": true
+        "expr": "ccexpiredate"
       },
       "CcName": {
         "kind": "column",
-        "expr": "ccname",
-        "derived": true
+        "expr": "ccname"
       },
       "CcNumber": {
         "kind": "column",
-        "expr": "ccnumber",
-        "derived": true
+        "expr": "ccnumber"
       },
       "CcSecurityCode": {
         "kind": "column",
-        "expr": "ccsecuritycode",
-        "derived": true
+        "expr": "ccsecuritycode"
       },
       "CcSecurityCodeMatch": {
         "kind": "column",
-        "expr": "ccsecuritycodematch",
-        "derived": true
+        "expr": "ccsecuritycodematch"
       },
       "CcStreet": {
         "kind": "column",
-        "expr": "ccstreet",
-        "derived": true
+        "expr": "ccstreet"
       },
       "CcZipCode": {
         "kind": "column",
-        "expr": "cczipcode",
-        "derived": true
+        "expr": "cczipcode"
       },
       "CheckNumber": {
         "kind": "column",
-        "expr": "checknumber",
-        "derived": true
+        "expr": "checknumber"
       },
       "Class": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "ContribPct": {
         "kind": "column",
-        "expr": "contribpct",
-        "derived": true
+        "expr": "contribpct"
       },
       "CreatedDate": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "CreatedFrom": {
         "kind": "column",
-        "expr": "createdfrom",
-        "derived": true
+        "expr": "createdfrom"
       },
       "CreditCard": {
         "kind": "column",
-        "expr": "creditcard",
-        "derived": true
+        "expr": "creditcard"
       },
       "CreditCardProcessor": {
         "kind": "column",
-        "expr": "creditcardprocessor",
-        "derived": true
+        "expr": "creditcardprocessor"
       },
       "Currency": {
         "kind": "ref",
@@ -1109,8 +1032,7 @@
       },
       "CurrencyName": {
         "kind": "column",
-        "expr": "currencyname",
-        "derived": true
+        "expr": "currencyname"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -1118,58 +1040,47 @@
       },
       "CustomForm": {
         "kind": "column",
-        "expr": "customform",
-        "derived": true
+        "expr": "customform"
       },
       "DebitCardIssueNo": {
         "kind": "column",
-        "expr": "debitcardissueno",
-        "derived": true
+        "expr": "debitcardissueno"
       },
       "DeferredRevenue": {
         "kind": "column",
-        "expr": "deferredrevenue",
-        "derived": true
+        "expr": "deferredrevenue"
       },
       "Department": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "DiscountItem": {
         "kind": "column",
-        "expr": "discountitem",
-        "derived": true
+        "expr": "discountitem"
       },
       "DiscountRate": {
         "kind": "column",
-        "expr": "discountrate",
-        "derived": true
+        "expr": "discountrate"
       },
       "DiscountTotal": {
         "kind": "column",
-        "expr": "discounttotal",
-        "derived": true
+        "expr": "discounttotal"
       },
       "DrAccount": {
         "kind": "column",
-        "expr": "draccount",
-        "derived": true
+        "expr": "draccount"
       },
       "DynamicDescriptor": {
         "kind": "column",
-        "expr": "dynamicdescriptor",
-        "derived": true
+        "expr": "dynamicdescriptor"
       },
       "Email": {
         "kind": "column",
-        "expr": "email",
-        "derived": true
+        "expr": "email"
       },
       "EndDate": {
         "kind": "column",
-        "expr": "enddate",
-        "derived": true
+        "expr": "enddate"
       },
       "Entity": {
         "kind": "ref",
@@ -1177,53 +1088,43 @@
       },
       "EntityTaxRegNum": {
         "kind": "column",
-        "expr": "entitytaxregnum",
-        "derived": true
+        "expr": "entitytaxregnum"
       },
       "EstGrossProfit": {
         "kind": "column",
-        "expr": "estgrossprofit",
-        "derived": true
+        "expr": "estgrossprofit"
       },
       "EstGrossProfitPercent": {
         "kind": "column",
-        "expr": "estgrossprofitpercent",
-        "derived": true
+        "expr": "estgrossprofitpercent"
       },
       "ExchangeRate": {
         "kind": "column",
-        "expr": "exchangerate",
-        "derived": true
+        "expr": "exchangerate"
       },
       "ExcludeCommission": {
         "kind": "column",
-        "expr": "excludecommission",
-        "derived": true
+        "expr": "excludecommission"
       },
       "Fax": {
         "kind": "column",
-        "expr": "fax",
-        "derived": true
+        "expr": "fax"
       },
       "Fob": {
         "kind": "column",
-        "expr": "fob",
-        "derived": true
+        "expr": "fob"
       },
       "FxAccount": {
         "kind": "column",
-        "expr": "fxaccount",
-        "derived": true
+        "expr": "fxaccount"
       },
       "GetAuth": {
         "kind": "column",
-        "expr": "getauth",
-        "derived": true
+        "expr": "getauth"
       },
       "GiftCertApplied": {
         "kind": "column",
-        "expr": "giftcertapplied",
-        "derived": true
+        "expr": "giftcertapplied"
       },
       "GiftCertRedemptionList": {
         "kind": "unsupported",
@@ -1231,68 +1132,55 @@
       },
       "HandlingCost": {
         "kind": "column",
-        "expr": "handlingcost",
-        "derived": true
+        "expr": "handlingcost"
       },
       "HandlingMode": {
         "kind": "column",
-        "expr": "handlingmode",
-        "derived": true
+        "expr": "handlingmode"
       },
       "HandlingTax1Rate": {
         "kind": "column",
-        "expr": "handlingtax1rate",
-        "derived": true
+        "expr": "handlingtax1rate"
       },
       "HandlingTax2Rate": {
         "kind": "column",
-        "expr": "handlingtax2rate",
-        "derived": true
+        "expr": "handlingtax2rate"
       },
       "HandlingTaxCode": {
         "kind": "column",
-        "expr": "handlingtaxcode",
-        "derived": true
+        "expr": "handlingtaxcode"
       },
       "IgnoreAvs": {
         "kind": "column",
-        "expr": "ignoreavs",
-        "derived": true
+        "expr": "ignoreavs"
       },
       "InputAuthCode": {
         "kind": "column",
-        "expr": "inputauthcode",
-        "derived": true
+        "expr": "inputauthcode"
       },
       "InputReferenceCode": {
         "kind": "column",
-        "expr": "inputreferencecode",
-        "derived": true
+        "expr": "inputreferencecode"
       },
       "IntercoStatus": {
         "kind": "column",
-        "expr": "intercostatus",
-        "derived": true
+        "expr": "intercostatus"
       },
       "IntercoTransaction": {
         "kind": "column",
-        "expr": "intercotransaction",
-        "derived": true
+        "expr": "intercotransaction"
       },
       "IsMultiShipTo": {
         "kind": "column",
-        "expr": "ismultishipto",
-        "derived": true
+        "expr": "ismultishipto"
       },
       "IsRecurringPayment": {
         "kind": "column",
-        "expr": "isrecurringpayment",
-        "derived": true
+        "expr": "isrecurringpayment"
       },
       "IsTaxable": {
         "kind": "column",
-        "expr": "istaxable",
-        "derived": true
+        "expr": "istaxable"
       },
       "ItemList": {
         "kind": "transactionLines",
@@ -1304,18 +1192,15 @@
       },
       "LastModifiedDate": {
         "kind": "column",
-        "expr": "lastmodifieddate",
-        "derived": true
+        "expr": "lastmodifieddate"
       },
       "LeadSource": {
         "kind": "column",
-        "expr": "leadsource",
-        "derived": true
+        "expr": "leadsource"
       },
       "LinkedTrackingNumbers": {
         "kind": "column",
-        "expr": "linkedtrackingnumbers",
-        "derived": true
+        "expr": "linkedtrackingnumbers"
       },
       "Location": {
         "kind": "ref",
@@ -1323,146 +1208,119 @@
       },
       "Memo": {
         "kind": "column",
-        "expr": "memo",
-        "derived": true
+        "expr": "memo"
       },
       "Message": {
         "kind": "column",
-        "expr": "message",
-        "derived": true
+        "expr": "message"
       },
       "MessageSel": {
         "kind": "column",
-        "expr": "messagesel",
-        "derived": true
+        "expr": "messagesel"
       },
       "NextBill": {
         "kind": "column",
-        "expr": "nextbill",
-        "derived": true
+        "expr": "nextbill"
       },
       "Nexus": {
         "kind": "column",
-        "expr": "nexus",
-        "derived": true
+        "expr": "nexus"
       },
       "OneTime": {
         "kind": "column",
-        "expr": "onetime",
-        "derived": true
+        "expr": "onetime"
       },
       "Opportunity": {
         "kind": "column",
-        "expr": "opportunity",
-        "derived": true
+        "expr": "opportunity"
       },
       "OrderStatus": {
         "kind": "column",
-        "expr": "orderstatus",
-        "derived": true
+        "expr": "orderstatus"
       },
       "OtherRefNum": {
         "kind": "column",
-        "expr": "otherrefnum",
-        "derived": true
+        "expr": "otherrefnum"
       },
       "OutputAuthCode": {
         "kind": "column",
-        "expr": "outputauthcode",
-        "derived": true
+        "expr": "outputauthcode"
       },
       "OutputReferenceCode": {
         "kind": "column",
-        "expr": "outputreferencecode",
-        "derived": true
+        "expr": "outputreferencecode"
       },
       "Partner": {
         "kind": "ref",
         "column": "partner"
       },
       "PartnersList": {
-        "kind": "unsupported",
-        "reason": "sublist not mapped"
+        "kind": "ref",
+        "column": "partner"
       },
       "PaymentCardCsc": {
         "kind": "column",
-        "expr": "paymentcardcsc",
-        "derived": true
+        "expr": "paymentcardcsc"
       },
       "PaymentEventDate": {
         "kind": "column",
-        "expr": "paymenteventdate",
-        "derived": true
+        "expr": "paymenteventdate"
       },
       "PaymentEventHoldReason": {
         "kind": "column",
-        "expr": "paymenteventholdreason",
-        "derived": true
+        "expr": "paymenteventholdreason"
       },
       "PaymentEventResult": {
         "kind": "column",
-        "expr": "paymenteventresult",
-        "derived": true
+        "expr": "paymenteventresult"
       },
       "PaymentEventType": {
         "kind": "column",
-        "expr": "paymenteventtype",
-        "derived": true
+        "expr": "paymenteventtype"
       },
       "PaymentEventUpdatedBy": {
         "kind": "column",
-        "expr": "paymenteventupdatedby",
-        "derived": true
+        "expr": "paymenteventupdatedby"
       },
       "PaymentMethod": {
         "kind": "column",
-        "expr": "paymentmethod",
-        "derived": true
+        "expr": "paymentmethod"
       },
       "PaymentOperation": {
         "kind": "column",
-        "expr": "paymentoperation",
-        "derived": true
+        "expr": "paymentoperation"
       },
       "PaymentOption": {
         "kind": "column",
-        "expr": "paymentoption",
-        "derived": true
+        "expr": "paymentoption"
       },
       "PaymentProcessingProfile": {
         "kind": "column",
-        "expr": "paymentprocessingprofile",
-        "derived": true
+        "expr": "paymentprocessingprofile"
       },
       "PaypalAuthId": {
         "kind": "column",
-        "expr": "paypalauthid",
-        "derived": true
+        "expr": "paypalauthid"
       },
       "PaypalProcess": {
         "kind": "column",
-        "expr": "paypalprocess",
-        "derived": true
+        "expr": "paypalprocess"
       },
       "PayPalStatus": {
         "kind": "column",
-        "expr": "paypalstatus",
-        "derived": true
+        "expr": "paypalstatus"
       },
       "PayPalTranId": {
         "kind": "column",
-        "expr": "paypaltranid",
-        "derived": true
+        "expr": "paypaltranid"
       },
       "PnRefNum": {
         "kind": "column",
-        "expr": "pnrefnum",
-        "derived": true
+        "expr": "pnrefnum"
       },
       "PromoCode": {
         "kind": "column",
-        "expr": "promocode",
-        "derived": true
+        "expr": "promocode"
       },
       "PromotionsList": {
         "kind": "unsupported",
@@ -1470,68 +1328,55 @@
       },
       "RecognizedRevenue": {
         "kind": "column",
-        "expr": "recognizedrevenue",
-        "derived": true
+        "expr": "recognizedrevenue"
       },
       "RecurAnnually": {
         "kind": "column",
-        "expr": "recurannually",
-        "derived": true
+        "expr": "recurannually"
       },
       "RecurMonthly": {
         "kind": "column",
-        "expr": "recurmonthly",
-        "derived": true
+        "expr": "recurmonthly"
       },
       "RecurQuarterly": {
         "kind": "column",
-        "expr": "recurquarterly",
-        "derived": true
+        "expr": "recurquarterly"
       },
       "RecurWeekly": {
         "kind": "column",
-        "expr": "recurweekly",
-        "derived": true
+        "expr": "recurweekly"
       },
       "RevCommitStatus": {
         "kind": "column",
-        "expr": "revcommitstatus",
-        "derived": true
+        "expr": "revcommitstatus"
       },
       "RevenueStatus": {
         "kind": "column",
-        "expr": "revenuestatus",
-        "derived": true
+        "expr": "revenuestatus"
       },
       "RevRecEndDate": {
         "kind": "column",
-        "expr": "revrecenddate",
-        "derived": true
+        "expr": "revrecenddate"
       },
       "RevRecOnRevCommitment": {
         "kind": "column",
-        "expr": "revreconrevcommitment",
-        "derived": true
+        "expr": "revreconrevcommitment"
       },
       "RevRecSchedule": {
         "kind": "column",
-        "expr": "revrecschedule",
-        "derived": true
+        "expr": "revrecschedule"
       },
       "RevRecStartDate": {
         "kind": "column",
-        "expr": "revrecstartdate",
-        "derived": true
+        "expr": "revrecstartdate"
       },
       "SalesEffectiveDate": {
         "kind": "column",
-        "expr": "saleseffectivedate",
-        "derived": true
+        "expr": "saleseffectivedate"
       },
       "SalesGroup": {
         "kind": "column",
-        "expr": "salesgroup",
-        "derived": true
+        "expr": "salesgroup"
       },
       "SalesRep": {
         "kind": "ref",
@@ -1544,22 +1389,19 @@
       },
       "SaveOnAuthDecline": {
         "kind": "column",
-        "expr": "saveonauthdecline",
-        "derived": true
+        "expr": "saveonauthdecline"
       },
       "ShipAddressList": {
-        "kind": "unsupported",
-        "reason": "sublist not mapped"
+        "kind": "ref",
+        "column": "shippingaddress"
       },
       "ShipComplete": {
         "kind": "column",
-        "expr": "shipcomplete",
-        "derived": true
+        "expr": "shipcomplete"
       },
       "ShipDate": {
         "kind": "column",
-        "expr": "shipdate",
-        "derived": true
+        "expr": "shipdate"
       },
       "ShipGroupList": {
         "kind": "unsupported",
@@ -1567,58 +1409,47 @@
       },
       "ShipIsResidential": {
         "kind": "column",
-        "expr": "shipisresidential",
-        "derived": true
+        "expr": "shipisresidential"
       },
       "ShipMethod": {
         "kind": "column",
-        "expr": "shipmethod",
-        "derived": true
+        "expr": "shipmethod"
       },
       "ShippingAddress": {
         "kind": "column",
-        "expr": "shippingaddress",
-        "derived": true
+        "expr": "shippingaddress"
       },
       "ShippingCost": {
         "kind": "column",
-        "expr": "shippingcost",
-        "derived": true
+        "expr": "shippingcost"
       },
       "ShippingTax1Rate": {
         "kind": "column",
-        "expr": "shippingtax1rate",
-        "derived": true
+        "expr": "shippingtax1rate"
       },
       "ShippingTax2Rate": {
         "kind": "column",
-        "expr": "shippingtax2rate",
-        "derived": true
+        "expr": "shippingtax2rate"
       },
       "ShippingTaxCode": {
         "kind": "column",
-        "expr": "shippingtaxcode",
-        "derived": true
+        "expr": "shippingtaxcode"
       },
       "ShopperIpAddress": {
         "kind": "column",
-        "expr": "shopperipaddress",
-        "derived": true
+        "expr": "shopperipaddress"
       },
       "Source": {
         "kind": "column",
-        "expr": "source",
-        "derived": true
+        "expr": "source"
       },
       "StartDate": {
         "kind": "column",
-        "expr": "startdate",
-        "derived": true
+        "expr": "startdate"
       },
       "Status": {
         "kind": "column",
         "expr": "status",
-        "derived": true,
         "display": true,
         "stripPrefix": true
       },
@@ -1628,28 +1459,23 @@
       },
       "SubsidiaryTaxRegNum": {
         "kind": "column",
-        "expr": "subsidiarytaxregnum",
-        "derived": true
+        "expr": "subsidiarytaxregnum"
       },
       "SubTotal": {
         "kind": "column",
-        "expr": "subtotal",
-        "derived": true
+        "expr": "subtotal"
       },
       "SyncPartnerTeams": {
         "kind": "column",
-        "expr": "syncpartnerteams",
-        "derived": true
+        "expr": "syncpartnerteams"
       },
       "SyncSalesTeams": {
         "kind": "column",
-        "expr": "syncsalesteams",
-        "derived": true
+        "expr": "syncsalesteams"
       },
       "Tax2Total": {
         "kind": "column",
-        "expr": "tax2total",
-        "derived": true
+        "expr": "tax2total"
       },
       "TaxDetailsList": {
         "kind": "unsupported",
@@ -1657,109 +1483,91 @@
       },
       "TaxDetailsOverride": {
         "kind": "column",
-        "expr": "taxdetailsoverride",
-        "derived": true
+        "expr": "taxdetailsoverride"
       },
       "TaxItem": {
         "kind": "column",
-        "expr": "taxitem",
-        "derived": true
+        "expr": "taxitem"
       },
       "TaxPointDate": {
         "kind": "column",
-        "expr": "taxpointdate",
-        "derived": true
+        "expr": "taxpointdate"
       },
       "TaxRate": {
         "kind": "column",
-        "expr": "taxrate",
-        "derived": true
+        "expr": "taxrate"
       },
       "TaxRegOverride": {
         "kind": "column",
-        "expr": "taxregoverride",
-        "derived": true
+        "expr": "taxregoverride"
       },
       "TaxTotal": {
         "kind": "column",
-        "expr": "taxtotal",
-        "derived": true
+        "expr": "taxtotal"
       },
       "Terms": {
         "kind": "column",
-        "expr": "terms",
-        "derived": true
+        "expr": "terms"
       },
       "ThreeDStatusCode": {
         "kind": "column",
-        "expr": "threedstatuscode",
-        "derived": true
+        "expr": "threedstatuscode"
       },
       "ToBeEmailed": {
         "kind": "column",
-        "expr": "tobeemailed",
-        "derived": true
+        "expr": "tobeemailed"
       },
       "ToBeFaxed": {
         "kind": "column",
-        "expr": "tobefaxed",
-        "derived": true
+        "expr": "tobefaxed"
       },
       "ToBePrinted": {
         "kind": "column",
-        "expr": "tobeprinted",
-        "derived": true
+        "expr": "tobeprinted"
       },
       "Total": {
         "kind": "column",
-        "expr": "total",
-        "derived": true
+        "expr": "total"
       },
       "TotalCostEstimate": {
         "kind": "column",
-        "expr": "totalcostestimate",
-        "derived": true
+        "expr": "totalcostestimate"
       },
       "TrackingNumbers": {
         "kind": "column",
-        "expr": "trackingnumbers",
-        "derived": true
+        "expr": "trackingnumbers"
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "TranIsVsoeBundle": {
         "kind": "column",
-        "expr": "tranisvsoebundle",
-        "derived": true
+        "expr": "tranisvsoebundle"
       },
       "ValidFrom": {
         "kind": "column",
-        "expr": "validfrom",
-        "derived": true
+        "expr": "validfrom"
       },
       "VatRegNum": {
         "kind": "column",
-        "expr": "vatregnum",
-        "derived": true
+        "expr": "vatregnum"
       },
       "VsoeAutoCalc": {
         "kind": "column",
-        "expr": "vsoeautocalc",
-        "derived": true
+        "expr": "vsoeautocalc"
       }
     }
   },
   "CreditMemos": {
     "table": "transaction",
-    "recordType": "creditMemo",
+    "recordTypes": [
+      "creditMemo"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -1781,70 +1589,58 @@
       },
       "AltHandlingCost": {
         "kind": "column",
-        "expr": "althandlingcost",
-        "derived": true
+        "expr": "althandlingcost"
       },
       "AltShippingCost": {
         "kind": "column",
-        "expr": "altshippingcost",
-        "derived": true
+        "expr": "altshippingcost"
       },
       "AmountPaid": {
         "kind": "column",
-        "expr": "amountpaid",
-        "derived": true
+        "expr": "amountpaid"
       },
       "AmountRemaining": {
         "kind": "column",
-        "expr": "amountremaining",
-        "derived": true
+        "expr": "amountremaining"
       },
       "Applied": {
         "kind": "column",
-        "expr": "applied",
-        "derived": true
+        "expr": "applied"
       },
       "ApplyList": {
         "kind": "unsupported"
       },
       "AutoApply": {
         "kind": "column",
-        "expr": "autoapply",
-        "derived": true
+        "expr": "autoapply"
       },
       "Balance": {
         "kind": "column",
-        "expr": "balance",
-        "derived": true
+        "expr": "balance"
       },
       "BillAddressList": {
-        "kind": "unsupported",
-        "reason": "sublist not mapped"
+        "kind": "ref",
+        "column": "billingaddress"
       },
       "BillingAddress": {
         "kind": "column",
-        "expr": "billingaddress",
-        "derived": true
+        "expr": "billingaddress"
       },
       "Class": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "ContribPct": {
         "kind": "column",
-        "expr": "contribpct",
-        "derived": true
+        "expr": "contribpct"
       },
       "CreatedDate": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "CreatedFrom": {
         "kind": "column",
-        "expr": "createdfrom",
-        "derived": true
+        "expr": "createdfrom"
       },
       "Currency": {
         "kind": "ref",
@@ -1852,8 +1648,7 @@
       },
       "CurrencyName": {
         "kind": "column",
-        "expr": "currencyname",
-        "derived": true
+        "expr": "currencyname"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -1861,38 +1656,31 @@
       },
       "CustomForm": {
         "kind": "column",
-        "expr": "customform",
-        "derived": true
+        "expr": "customform"
       },
       "DeferredRevenue": {
         "kind": "column",
-        "expr": "deferredrevenue",
-        "derived": true
+        "expr": "deferredrevenue"
       },
       "Department": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "DiscountItem": {
         "kind": "column",
-        "expr": "discountitem",
-        "derived": true
+        "expr": "discountitem"
       },
       "DiscountRate": {
         "kind": "column",
-        "expr": "discountrate",
-        "derived": true
+        "expr": "discountrate"
       },
       "DiscountTotal": {
         "kind": "column",
-        "expr": "discounttotal",
-        "derived": true
+        "expr": "discounttotal"
       },
       "Email": {
         "kind": "column",
-        "expr": "email",
-        "derived": true
+        "expr": "email"
       },
       "Entity": {
         "kind": "ref",
@@ -1900,90 +1688,73 @@
       },
       "EntityTaxRegNum": {
         "kind": "column",
-        "expr": "entitytaxregnum",
-        "derived": true
+        "expr": "entitytaxregnum"
       },
       "EstGrossProfit": {
         "kind": "column",
-        "expr": "estgrossprofit",
-        "derived": true
+        "expr": "estgrossprofit"
       },
       "EstGrossProfitPercent": {
         "kind": "column",
-        "expr": "estgrossprofitpercent",
-        "derived": true
+        "expr": "estgrossprofitpercent"
       },
       "ExchangeRate": {
         "kind": "column",
-        "expr": "exchangerate",
-        "derived": true
+        "expr": "exchangerate"
       },
       "ExcludeCommission": {
         "kind": "column",
         "expr": "excludecommission",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "ExternalId": {
         "kind": "column",
-        "expr": "externalid",
-        "derived": true
+        "expr": "externalid"
       },
       "Fax": {
         "kind": "column",
-        "expr": "fax",
-        "derived": true
+        "expr": "fax"
       },
       "GiftCert": {
         "kind": "column",
-        "expr": "giftcert",
-        "derived": true
+        "expr": "giftcert"
       },
       "GiftCertApplied": {
         "kind": "column",
-        "expr": "giftcertapplied",
-        "derived": true
+        "expr": "giftcertapplied"
       },
       "GiftCertAvailable": {
         "kind": "column",
-        "expr": "giftcertavailable",
-        "derived": true
+        "expr": "giftcertavailable"
       },
       "GiftCertTotal": {
         "kind": "column",
-        "expr": "giftcerttotal",
-        "derived": true
+        "expr": "giftcerttotal"
       },
       "HandlingCost": {
         "kind": "column",
-        "expr": "handlingcost",
-        "derived": true
+        "expr": "handlingcost"
       },
       "HandlingTax1Rate": {
         "kind": "column",
-        "expr": "handlingtax1rate",
-        "derived": true
+        "expr": "handlingtax1rate"
       },
       "HandlingTax2Rate": {
         "kind": "column",
-        "expr": "handlingtax2rate",
-        "derived": true
+        "expr": "handlingtax2rate"
       },
       "HandlingTaxCode": {
         "kind": "column",
-        "expr": "handlingtaxcode",
-        "derived": true
+        "expr": "handlingtaxcode"
       },
       "IsMultiShipTo": {
         "kind": "column",
         "expr": "ismultishipto",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "IsTaxable": {
         "kind": "column",
         "expr": "istaxable",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "ItemList": {
@@ -1996,13 +1767,11 @@
       },
       "LastModifiedDate": {
         "kind": "column",
-        "expr": "lastmodifieddate",
-        "derived": true
+        "expr": "lastmodifieddate"
       },
       "LeadSource": {
         "kind": "column",
-        "expr": "leadsource",
-        "derived": true
+        "expr": "leadsource"
       },
       "Location": {
         "kind": "ref",
@@ -2010,23 +1779,19 @@
       },
       "Memo": {
         "kind": "column",
-        "expr": "memo",
-        "derived": true
+        "expr": "memo"
       },
       "Message": {
         "kind": "column",
-        "expr": "message",
-        "derived": true
+        "expr": "message"
       },
       "MessageSel": {
         "kind": "column",
-        "expr": "messagesel",
-        "derived": true
+        "expr": "messagesel"
       },
       "Nexus": {
         "kind": "column",
-        "expr": "nexus",
-        "derived": true
+        "expr": "nexus"
       },
       "NullFieldList": {
         "kind": "unsupported",
@@ -2034,21 +1799,19 @@
       },
       "OnCreditHold": {
         "kind": "column",
-        "expr": "oncredithold",
-        "derived": true
+        "expr": "oncredithold"
       },
       "OtherRefNum": {
         "kind": "column",
-        "expr": "otherrefnum",
-        "derived": true
+        "expr": "otherrefnum"
       },
       "Partner": {
         "kind": "ref",
         "column": "partner"
       },
       "PartnersList": {
-        "kind": "unsupported",
-        "reason": "sublist not mapped"
+        "kind": "ref",
+        "column": "partner"
       },
       "PostingPeriod": {
         "kind": "ref",
@@ -2056,33 +1819,27 @@
       },
       "PromoCode": {
         "kind": "column",
-        "expr": "promocode",
-        "derived": true
+        "expr": "promocode"
       },
       "RecognizedRevenue": {
         "kind": "column",
-        "expr": "recognizedrevenue",
-        "derived": true
+        "expr": "recognizedrevenue"
       },
       "RevRecOnRevCommitment": {
         "kind": "column",
-        "expr": "revreconrevcommitment",
-        "derived": true
+        "expr": "revreconrevcommitment"
       },
       "RevenueStatus": {
         "kind": "column",
-        "expr": "revenuestatus",
-        "derived": true
+        "expr": "revenuestatus"
       },
       "SalesEffectiveDate": {
         "kind": "column",
-        "expr": "saleseffectivedate",
-        "derived": true
+        "expr": "saleseffectivedate"
       },
       "SalesGroup": {
         "kind": "column",
-        "expr": "salesgroup",
-        "derived": true
+        "expr": "salesgroup"
       },
       "SalesRep": {
         "kind": "ref",
@@ -2095,45 +1852,37 @@
       },
       "ShipMethod": {
         "kind": "column",
-        "expr": "shipmethod",
-        "derived": true
+        "expr": "shipmethod"
       },
       "ShippingCost": {
         "kind": "column",
-        "expr": "shippingcost",
-        "derived": true
+        "expr": "shippingcost"
       },
       "ShippingTax1Rate": {
         "kind": "column",
-        "expr": "shippingtax1rate",
-        "derived": true
+        "expr": "shippingtax1rate"
       },
       "ShippingTax2Rate": {
         "kind": "column",
-        "expr": "shippingtax2rate",
-        "derived": true
+        "expr": "shippingtax2rate"
       },
       "ShippingTaxCode": {
         "kind": "column",
-        "expr": "shippingtaxcode",
-        "derived": true
+        "expr": "shippingtaxcode"
       },
       "Source": {
         "kind": "column",
-        "expr": "source",
-        "derived": true
+        "expr": "source"
       },
       "Status": {
         "kind": "column",
         "expr": "status",
-        "derived": true,
         "display": true,
         "stripPrefix": true
       },
       "SubTotal": {
         "kind": "column",
-        "expr": "subtotal",
-        "derived": true
+        "expr": "subtotal"
       },
       "Subsidiary": {
         "kind": "ref",
@@ -2141,23 +1890,19 @@
       },
       "SubsidiaryTaxRegNum": {
         "kind": "column",
-        "expr": "subsidiarytaxregnum",
-        "derived": true
+        "expr": "subsidiarytaxregnum"
       },
       "SyncPartnerTeams": {
         "kind": "column",
-        "expr": "syncpartnerteams",
-        "derived": true
+        "expr": "syncpartnerteams"
       },
       "SyncSalesTeams": {
         "kind": "column",
-        "expr": "syncsalesteams",
-        "derived": true
+        "expr": "syncsalesteams"
       },
       "Tax2Total": {
         "kind": "column",
-        "expr": "tax2total",
-        "derived": true
+        "expr": "tax2total"
       },
       "TaxDetailsList": {
         "kind": "unsupported",
@@ -2165,97 +1910,82 @@
       },
       "TaxDetailsOverride": {
         "kind": "column",
-        "expr": "taxdetailsoverride",
-        "derived": true
+        "expr": "taxdetailsoverride"
       },
       "TaxItem": {
         "kind": "column",
-        "expr": "taxitem",
-        "derived": true
+        "expr": "taxitem"
       },
       "TaxPointDate": {
         "kind": "column",
-        "expr": "taxpointdate",
-        "derived": true
+        "expr": "taxpointdate"
       },
       "TaxRate": {
         "kind": "column",
-        "expr": "taxrate",
-        "derived": true
+        "expr": "taxrate"
       },
       "TaxRegOverride": {
         "kind": "column",
-        "expr": "taxregoverride",
-        "derived": true
+        "expr": "taxregoverride"
       },
       "TaxTotal": {
         "kind": "column",
-        "expr": "taxtotal",
-        "derived": true
+        "expr": "taxtotal"
       },
       "ToBeEmailed": {
         "kind": "column",
         "expr": "tobeemailed",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "ToBeFaxed": {
         "kind": "column",
         "expr": "tobefaxed",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "ToBePrinted": {
         "kind": "column",
         "expr": "tobeprinted",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "Total": {
         "kind": "column",
-        "expr": "total",
-        "derived": true
+        "expr": "total"
       },
       "TotalCostEstimate": {
         "kind": "column",
-        "expr": "totalcostestimate",
-        "derived": true
+        "expr": "totalcostestimate"
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "TranIsVsoeBundle": {
         "kind": "column",
-        "expr": "tranisvsoebundle",
-        "derived": true
+        "expr": "tranisvsoebundle"
       },
       "Unapplied": {
         "kind": "column",
-        "expr": "unapplied",
-        "derived": true
+        "expr": "unapplied"
       },
       "VatRegNum": {
         "kind": "column",
-        "expr": "vatregnum",
-        "derived": true
+        "expr": "vatregnum"
       },
       "VsoeAutoCalc": {
         "kind": "column",
-        "expr": "vsoeautocalc",
-        "derived": true
+        "expr": "vsoeautocalc"
       }
     }
   },
   "PurchaseOrder": {
     "table": "transaction",
-    "recordType": "purchaseOrder",
+    "recordTypes": [
+      "purchaseOrder"
+    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -2273,37 +2003,31 @@
       },
       "ApprovalStatus": {
         "kind": "column",
-        "expr": "approvalstatus",
-        "derived": true
+        "expr": "approvalstatus"
       },
       "AvailableVendorCredit": {
         "kind": "column",
-        "expr": "availablevendorcredit",
-        "derived": true
+        "expr": "availablevendorcredit"
       },
       "BillAddressList": {
-        "kind": "unsupported",
-        "reason": "sublist not mapped"
+        "kind": "ref",
+        "column": "billingaddress"
       },
       "BillingAddress": {
         "kind": "column",
-        "expr": "billingaddress",
-        "derived": true
+        "expr": "billingaddress"
       },
       "Class": {
-        "kind": "mainlineRef",
-        "column": "class",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "class"
       },
       "CreatedDate": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "CreatedFrom": {
         "kind": "column",
-        "expr": "createdfrom",
-        "derived": true
+        "expr": "createdfrom"
       },
       "Currency": {
         "kind": "ref",
@@ -2311,8 +2035,7 @@
       },
       "CurrencyName": {
         "kind": "column",
-        "expr": "currencyname",
-        "derived": true
+        "expr": "currencyname"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -2320,23 +2043,19 @@
       },
       "CustomForm": {
         "kind": "column",
-        "expr": "customform",
-        "derived": true
+        "expr": "customform"
       },
       "Department": {
-        "kind": "mainlineRef",
-        "column": "department",
-        "note": "best-effort mapping from NetSuite docs; not verified against SOAP output"
+        "kind": "mainline",
+        "field": "department"
       },
       "DueDate": {
         "kind": "column",
-        "expr": "duedate",
-        "derived": true
+        "expr": "duedate"
       },
       "Email": {
         "kind": "column",
-        "expr": "email",
-        "derived": true
+        "expr": "email"
       },
       "Employee": {
         "kind": "ref",
@@ -2348,60 +2067,53 @@
       },
       "EntityTaxRegNum": {
         "kind": "column",
-        "expr": "entitytaxregnum",
-        "derived": true
+        "expr": "entitytaxregnum"
       },
       "ExchangeRate": {
         "kind": "column",
-        "expr": "exchangerate",
-        "derived": true
+        "expr": "exchangerate"
       },
       "ExpenseList": {
-        "kind": "unsupported"
+        "kind": "transactionLines",
+        "wrapper": "expense",
+        "lineType": "expense"
       },
       "ExternalId": {
         "kind": "column",
-        "expr": "externalid",
-        "derived": true
+        "expr": "externalid"
       },
       "Fax": {
         "kind": "column",
-        "expr": "fax",
-        "derived": true
+        "expr": "fax"
       },
       "Fob": {
         "kind": "column",
-        "expr": "fob",
-        "derived": true
+        "expr": "fob"
       },
       "Incoterm": {
         "kind": "column",
-        "expr": "incoterm",
-        "derived": true
+        "expr": "incoterm"
       },
       "IntercoStatus": {
         "kind": "column",
-        "expr": "intercostatus",
-        "derived": true
+        "expr": "intercostatus"
       },
       "IntercoTransaction": {
         "kind": "column",
-        "expr": "intercotransaction",
-        "derived": true
+        "expr": "intercotransaction"
       },
       "ItemList": {
         "kind": "transactionLines",
-        "wrapper": "item"
+        "wrapper": "item",
+        "lineType": "item"
       },
       "LastModifiedDate": {
         "kind": "column",
-        "expr": "lastmodifieddate",
-        "derived": true
+        "expr": "lastmodifieddate"
       },
       "LinkedTrackingNumbers": {
         "kind": "column",
-        "expr": "linkedtrackingnumbers",
-        "derived": true
+        "expr": "linkedtrackingnumbers"
       },
       "Location": {
         "kind": "ref",
@@ -2409,23 +2121,19 @@
       },
       "Memo": {
         "kind": "column",
-        "expr": "memo",
-        "derived": true
+        "expr": "memo"
       },
       "Message": {
         "kind": "column",
-        "expr": "message",
-        "derived": true
+        "expr": "message"
       },
       "NextApprover": {
         "kind": "column",
-        "expr": "nextapprover",
-        "derived": true
+        "expr": "nextapprover"
       },
       "Nexus": {
         "kind": "column",
-        "expr": "nexus",
-        "derived": true
+        "expr": "nexus"
       },
       "NullFieldList": {
         "kind": "unsupported",
@@ -2433,64 +2141,53 @@
       },
       "OrderStatus": {
         "kind": "column",
-        "expr": "orderstatus",
-        "derived": true
+        "expr": "orderstatus"
       },
       "OtherRefNum": {
         "kind": "column",
-        "expr": "otherrefnum",
-        "derived": true
+        "expr": "otherrefnum"
       },
       "PurchaseContract": {
         "kind": "column",
-        "expr": "purchasecontract",
-        "derived": true
+        "expr": "purchasecontract"
       },
       "ShipAddressList": {
-        "kind": "unsupported",
-        "reason": "sublist not mapped"
+        "kind": "ref",
+        "column": "shippingaddress"
       },
       "ShipDate": {
         "kind": "column",
-        "expr": "shipdate",
-        "derived": true
+        "expr": "shipdate"
       },
       "ShipIsResidential": {
         "kind": "column",
-        "expr": "shipisresidential",
-        "derived": true
+        "expr": "shipisresidential"
       },
       "ShipMethod": {
         "kind": "column",
-        "expr": "shipmethod",
-        "derived": true
+        "expr": "shipmethod"
       },
       "ShipTo": {
         "kind": "column",
-        "expr": "shipto",
-        "derived": true
+        "expr": "shipto"
       },
       "ShippingAddress": {
         "kind": "column",
-        "expr": "shippingaddress",
-        "derived": true
+        "expr": "shippingaddress"
       },
       "Source": {
         "kind": "column",
-        "expr": "source",
-        "derived": true
+        "expr": "source"
       },
       "Status": {
         "kind": "column",
         "expr": "status",
-        "derived": true,
         "display": true,
         "stripPrefix": true
       },
       "SubTotal": {
         "kind": "column",
-        "expr": "subtotal",
-        "derived": true
+        "expr": "subtotal"
       },
       "Subsidiary": {
         "kind": "ref",
@@ -2498,18 +2195,15 @@
       },
       "SubsidiaryTaxRegNum": {
         "kind": "column",
-        "expr": "subsidiarytaxregnum",
-        "derived": true
+        "expr": "subsidiarytaxregnum"
       },
       "SupervisorApproval": {
         "kind": "column",
-        "expr": "supervisorapproval",
-        "derived": true
+        "expr": "supervisorapproval"
       },
       "Tax2Total": {
         "kind": "column",
-        "expr": "tax2total",
-        "derived": true
+        "expr": "tax2total"
       },
       "TaxDetailsList": {
         "kind": "unsupported",
@@ -2517,74 +2211,63 @@
       },
       "TaxDetailsOverride": {
         "kind": "column",
-        "expr": "taxdetailsoverride",
-        "derived": true
+        "expr": "taxdetailsoverride"
       },
       "TaxPointDate": {
         "kind": "column",
-        "expr": "taxpointdate",
-        "derived": true
+        "expr": "taxpointdate"
       },
       "TaxRegOverride": {
         "kind": "column",
-        "expr": "taxregoverride",
-        "derived": true
+        "expr": "taxregoverride"
       },
       "TaxTotal": {
         "kind": "column",
-        "expr": "taxtotal",
-        "derived": true
+        "expr": "taxtotal"
       },
       "Terms": {
         "kind": "column",
-        "expr": "terms",
-        "derived": true
+        "expr": "terms"
       },
       "ToBeEmailed": {
         "kind": "column",
-        "expr": "tobeemailed",
-        "derived": true
+        "expr": "tobeemailed"
       },
       "ToBeFaxed": {
         "kind": "column",
-        "expr": "tobefaxed",
-        "derived": true
+        "expr": "tobefaxed"
       },
       "ToBePrinted": {
         "kind": "column",
-        "expr": "tobeprinted",
-        "derived": true
+        "expr": "tobeprinted"
       },
       "Total": {
         "kind": "column",
-        "expr": "total",
-        "derived": true
+        "expr": "total"
       },
       "TrackingNumbers": {
         "kind": "column",
-        "expr": "trackingnumbers",
-        "derived": true
+        "expr": "trackingnumbers"
       },
       "TranDate": {
         "kind": "column",
-        "expr": "trandate",
-        "derived": true
+        "expr": "trandate"
       },
       "TranId": {
         "kind": "column",
-        "expr": "tranid",
-        "derived": true
+        "expr": "tranid"
       },
       "VatRegNum": {
         "kind": "column",
-        "expr": "vatregnum",
-        "derived": true
+        "expr": "vatregnum"
       }
     }
   },
   "InventoryItem": {
     "table": "item",
-    "recordType": "inventoryItem",
+    "recordTypes": [
+      "inventoryItem"
+    ],
     "alias": "i",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -2601,63 +2284,51 @@
       },
       "AlternateDemandSourceItem": {
         "kind": "column",
-        "expr": "alternatedemandsourceitem",
-        "derived": true
+        "expr": "alternatedemandsourceitem"
       },
       "AssetAccount": {
         "kind": "column",
-        "expr": "assetaccount",
-        "derived": true
+        "expr": "assetaccount"
       },
       "AutoLeadTime": {
         "kind": "column",
-        "expr": "autoleadtime",
-        "derived": true
+        "expr": "autoleadtime"
       },
       "AutoPreferredStockLevel": {
         "kind": "column",
-        "expr": "autopreferredstocklevel",
-        "derived": true
+        "expr": "autopreferredstocklevel"
       },
       "AutoReorderPoint": {
         "kind": "column",
-        "expr": "autoreorderpoint",
-        "derived": true
+        "expr": "autoreorderpoint"
       },
       "AvailableToPartners": {
         "kind": "column",
-        "expr": "availabletopartners",
-        "derived": true
+        "expr": "availabletopartners"
       },
       "AverageCost": {
         "kind": "column",
-        "expr": "averagecost",
-        "derived": true
+        "expr": "averagecost"
       },
       "BackwardConsumptionDays": {
         "kind": "column",
-        "expr": "backwardconsumptiondays",
-        "derived": true
+        "expr": "backwardconsumptiondays"
       },
       "BillExchRateVarianceAcct": {
         "kind": "column",
-        "expr": "billexchratevarianceacct",
-        "derived": true
+        "expr": "billexchratevarianceacct"
       },
       "BillingSchedule": {
         "kind": "column",
-        "expr": "billingschedule",
-        "derived": true
+        "expr": "billingschedule"
       },
       "BillPriceVarianceAcct": {
         "kind": "column",
-        "expr": "billpricevarianceacct",
-        "derived": true
+        "expr": "billpricevarianceacct"
       },
       "BillQtyVarianceAcct": {
         "kind": "column",
-        "expr": "billqtyvarianceacct",
-        "derived": true
+        "expr": "billqtyvarianceacct"
       },
       "BinNumberList": {
         "kind": "unsupported"
@@ -2668,89 +2339,71 @@
       },
       "CogsAccount": {
         "kind": "column",
-        "expr": "cogsaccount",
-        "derived": true
+        "expr": "cogsaccount"
       },
       "ConsumptionUnit": {
         "kind": "column",
-        "expr": "consumptionunit",
-        "derived": true
+        "expr": "consumptionunit"
       },
       "ContingentRevenueHandling": {
         "kind": "column",
-        "expr": "contingentrevenuehandling",
-        "derived": true
+        "expr": "contingentrevenuehandling"
       },
       "ConversionRate": {
         "kind": "column",
-        "expr": "conversionrate",
-        "derived": true
+        "expr": "conversionrate"
       },
       "CopyDescription": {
         "kind": "column",
-        "expr": "copydescription",
-        "derived": true
+        "expr": "copydescription"
       },
       "Cost": {
         "kind": "column",
-        "expr": "cost",
-        "derived": true
+        "expr": "cost"
       },
       "CostCategory": {
         "kind": "column",
-        "expr": "costcategory",
-        "derived": true
+        "expr": "costcategory"
       },
       "CostEstimate": {
         "kind": "column",
-        "expr": "costestimate",
-        "derived": true
+        "expr": "costestimate"
       },
       "CostEstimateType": {
         "kind": "column",
-        "expr": "costestimatetype",
-        "derived": true
+        "expr": "costestimatetype"
       },
       "CostEstimateUnits": {
         "kind": "column",
-        "expr": "costestimateunits",
-        "derived": true
+        "expr": "costestimateunits"
       },
       "CostingMethod": {
         "kind": "column",
-        "expr": "costingmethod",
-        "derived": true
+        "expr": "costingmethod"
       },
       "CostingMethodDisplay": {
         "kind": "column",
-        "expr": "costingmethoddisplay",
-        "derived": true
+        "expr": "costingmethoddisplay"
       },
       "CostUnits": {
         "kind": "column",
-        "expr": "costunits",
-        "derived": true
+        "expr": "costunits"
       },
       "CountryOfManufacture": {
         "kind": "column",
-        "expr": "countryofmanufacture",
-        "derived": true
+        "expr": "countryofmanufacture"
       },
       "CreatedDate": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "CreateRevenuePlansOn": {
         "kind": "column",
-        "expr": "createrevenueplanson",
-        "derived": true
+        "expr": "createrevenueplanson"
       },
       "Currency": {
         "kind": "ref",
-        "column": "currency",
-        "table": "currency",
-        "nameColumn": "name"
+        "column": "currency"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -2758,48 +2411,39 @@
       },
       "CustomForm": {
         "kind": "column",
-        "expr": "customform",
-        "derived": true
+        "expr": "customform"
       },
       "DateConvertedToInv": {
         "kind": "column",
-        "expr": "dateconvertedtoinv",
-        "derived": true
+        "expr": "dateconvertedtoinv"
       },
       "DefaultItemShipMethod": {
         "kind": "column",
-        "expr": "defaultitemshipmethod",
-        "derived": true
+        "expr": "defaultitemshipmethod"
       },
       "DefaultReturnCost": {
         "kind": "column",
-        "expr": "defaultreturncost",
-        "derived": true
+        "expr": "defaultreturncost"
       },
       "DeferredRevenueAccount": {
         "kind": "column",
-        "expr": "deferredrevenueaccount",
-        "derived": true
+        "expr": "deferredrevenueaccount"
       },
       "DeferRevRec": {
         "kind": "column",
-        "expr": "deferrevrec",
-        "derived": true
+        "expr": "deferrevrec"
       },
       "DemandModifier": {
         "kind": "column",
-        "expr": "demandmodifier",
-        "derived": true
+        "expr": "demandmodifier"
       },
       "DemandSource": {
         "kind": "column",
-        "expr": "demandsource",
-        "derived": true
+        "expr": "demandsource"
       },
       "DemandTimeFence": {
         "kind": "column",
-        "expr": "demandtimefence",
-        "derived": true
+        "expr": "demandtimefence"
       },
       "Department": {
         "kind": "ref",
@@ -2807,229 +2451,185 @@
       },
       "DirectRevenuePosting": {
         "kind": "column",
-        "expr": "directrevenueposting",
-        "derived": true
+        "expr": "directrevenueposting"
       },
       "DisplayName": {
         "kind": "column",
-        "expr": "displayname",
-        "derived": true
+        "expr": "displayname"
       },
       "DistributionCategory": {
         "kind": "column",
-        "expr": "distributioncategory",
-        "derived": true
+        "expr": "distributioncategory"
       },
       "DistributionNetwork": {
         "kind": "column",
-        "expr": "distributionnetwork",
-        "derived": true
+        "expr": "distributionnetwork"
       },
       "DontShowPrice": {
         "kind": "column",
-        "expr": "dontshowprice",
-        "derived": true
+        "expr": "dontshowprice"
       },
       "DropshipExpenseAccount": {
         "kind": "column",
-        "expr": "dropshipexpenseaccount",
-        "derived": true
+        "expr": "dropshipexpenseaccount"
       },
       "EnableCatchWeight": {
         "kind": "column",
-        "expr": "enablecatchweight",
-        "derived": true
+        "expr": "enablecatchweight"
       },
       "EnforceMinQtyInternally": {
         "kind": "column",
-        "expr": "enforceminqtyinternally",
-        "derived": true
+        "expr": "enforceminqtyinternally"
       },
       "ExcludeFromSitemap": {
         "kind": "column",
-        "expr": "excludefromsitemap",
-        "derived": true
+        "expr": "excludefromsitemap"
       },
       "ExpenseAccount": {
         "kind": "column",
-        "expr": "expenseaccount",
-        "derived": true
+        "expr": "expenseaccount"
       },
       "FeaturedDescription": {
         "kind": "column",
-        "expr": "featureddescription",
-        "derived": true
+        "expr": "featureddescription"
       },
       "FixedLotSize": {
         "kind": "column",
-        "expr": "fixedlotsize",
-        "derived": true
+        "expr": "fixedlotsize"
       },
       "ForwardConsumptionDays": {
         "kind": "column",
-        "expr": "forwardconsumptiondays",
-        "derived": true
+        "expr": "forwardconsumptiondays"
       },
       "FraudRisk": {
         "kind": "column",
-        "expr": "fraudrisk",
-        "derived": true
+        "expr": "fraudrisk"
       },
       "FutureHorizon": {
         "kind": "column",
-        "expr": "futurehorizon",
-        "derived": true
+        "expr": "futurehorizon"
       },
       "GainLossAccount": {
         "kind": "column",
-        "expr": "gainlossaccount",
-        "derived": true
+        "expr": "gainlossaccount"
       },
       "HandlingCost": {
         "kind": "column",
-        "expr": "handlingcost",
-        "derived": true
+        "expr": "handlingcost"
       },
       "HandlingCostUnits": {
         "kind": "column",
-        "expr": "handlingcostunits",
-        "derived": true
+        "expr": "handlingcostunits"
       },
       "HazmatHazardClass": {
         "kind": "column",
-        "expr": "hazmathazardclass",
-        "derived": true
+        "expr": "hazmathazardclass"
       },
       "HazmatId": {
         "kind": "column",
-        "expr": "hazmatid",
-        "derived": true
+        "expr": "hazmatid"
       },
       "HazmatItemUnits": {
         "kind": "column",
-        "expr": "hazmatitemunits",
-        "derived": true
+        "expr": "hazmatitemunits"
       },
       "HazmatItemUnitsQty": {
         "kind": "column",
-        "expr": "hazmatitemunitsqty",
-        "derived": true
+        "expr": "hazmatitemunitsqty"
       },
       "HazmatPackingGroup": {
         "kind": "column",
-        "expr": "hazmatpackinggroup",
-        "derived": true
+        "expr": "hazmatpackinggroup"
       },
       "HazmatShippingName": {
         "kind": "column",
-        "expr": "hazmatshippingname",
-        "derived": true
+        "expr": "hazmatshippingname"
       },
       "HierarchyVersionsList": {
         "kind": "unsupported"
       },
       "IncludeChildren": {
         "kind": "column",
-        "expr": "includechildren",
-        "derived": true
+        "expr": "includechildren"
       },
       "IncomeAccount": {
         "kind": "column",
-        "expr": "incomeaccount",
-        "derived": true
+        "expr": "incomeaccount"
       },
       "IntercoCogsAccount": {
         "kind": "column",
-        "expr": "intercocogsaccount",
-        "derived": true
+        "expr": "intercocogsaccount"
       },
       "IntercoDefRevAccount": {
         "kind": "column",
-        "expr": "intercodefrevaccount",
-        "derived": true
+        "expr": "intercodefrevaccount"
       },
       "IntercoIncomeAccount": {
         "kind": "column",
-        "expr": "intercoincomeaccount",
-        "derived": true
+        "expr": "intercoincomeaccount"
       },
       "InvtClassification": {
         "kind": "column",
-        "expr": "invtclassification",
-        "derived": true
+        "expr": "invtclassification"
       },
       "InvtCountInterval": {
         "kind": "column",
-        "expr": "invtcountinterval",
-        "derived": true
+        "expr": "invtcountinterval"
       },
       "IsDonationItem": {
         "kind": "column",
-        "expr": "isdonationitem",
-        "derived": true
+        "expr": "isdonationitem"
       },
       "IsDropShipItem": {
         "kind": "column",
-        "expr": "isdropshipitem",
-        "derived": true
+        "expr": "isdropshipitem"
       },
       "IsGcoCompliant": {
         "kind": "column",
-        "expr": "isgcocompliant",
-        "derived": true
+        "expr": "isgcocompliant"
       },
       "IsHazmatItem": {
         "kind": "column",
-        "expr": "ishazmatitem",
-        "derived": true
+        "expr": "ishazmatitem"
       },
       "IsInactive": {
         "kind": "column",
-        "expr": "isinactive",
-        "derived": true
+        "expr": "isinactive"
       },
       "IsOnline": {
         "kind": "column",
-        "expr": "isonline",
-        "derived": true
+        "expr": "isonline"
       },
       "IsSpecialOrderItem": {
         "kind": "column",
-        "expr": "isspecialorderitem",
-        "derived": true
+        "expr": "isspecialorderitem"
       },
       "IsStorePickupAllowed": {
         "kind": "column",
-        "expr": "isstorepickupallowed",
-        "derived": true
+        "expr": "isstorepickupallowed"
       },
       "IssueProduct": {
         "kind": "column",
-        "expr": "issueproduct",
-        "derived": true
+        "expr": "issueproduct"
       },
       "IsTaxable": {
         "kind": "column",
-        "expr": "istaxable",
-        "derived": true
+        "expr": "istaxable"
       },
       "ItemCarrier": {
         "kind": "column",
-        "expr": "itemcarrier",
-        "derived": true
+        "expr": "itemcarrier"
       },
       "ItemId": {
         "kind": "column",
-        "expr": "itemid",
-        "derived": true
+        "expr": "itemid"
       },
       "ItemOptionsList": {
         "kind": "unsupported"
       },
       "ItemRevenueCategory": {
         "kind": "column",
-        "expr": "itemrevenuecategory",
-        "derived": true
+        "expr": "itemrevenuecategory"
       },
       "ItemShipMethodList": {
         "kind": "unsupported"
@@ -3039,8 +2639,7 @@
       },
       "LastInvtCountDate": {
         "kind": "column",
-        "expr": "lastinvtcountdate",
-        "derived": true
+        "expr": "lastinvtcountdate"
       },
       "LastModDate": {
         "kind": "column",
@@ -3048,13 +2647,11 @@
       },
       "LastPurchasePrice": {
         "kind": "column",
-        "expr": "lastpurchaseprice",
-        "derived": true
+        "expr": "lastpurchaseprice"
       },
       "LeadTime": {
         "kind": "column",
-        "expr": "leadtime",
-        "derived": true
+        "expr": "leadtime"
       },
       "Location": {
         "kind": "ref",
@@ -3065,156 +2662,126 @@
       },
       "LowerWarningLimit": {
         "kind": "column",
-        "expr": "lowerwarninglimit",
-        "derived": true
+        "expr": "lowerwarninglimit"
       },
       "Manufacturer": {
         "kind": "column",
-        "expr": "manufacturer",
-        "derived": true
+        "expr": "manufacturer"
       },
       "ManufacturerAddr1": {
         "kind": "column",
-        "expr": "manufactureraddr1",
-        "derived": true
+        "expr": "manufactureraddr1"
       },
       "ManufacturerCity": {
         "kind": "column",
-        "expr": "manufacturercity",
-        "derived": true
+        "expr": "manufacturercity"
       },
       "ManufacturerState": {
         "kind": "column",
-        "expr": "manufacturerstate",
-        "derived": true
+        "expr": "manufacturerstate"
       },
       "ManufacturerTariff": {
         "kind": "column",
-        "expr": "manufacturertariff",
-        "derived": true
+        "expr": "manufacturertariff"
       },
       "ManufacturerTaxId": {
         "kind": "column",
-        "expr": "manufacturertaxid",
-        "derived": true
+        "expr": "manufacturertaxid"
       },
       "ManufacturerZip": {
         "kind": "column",
-        "expr": "manufacturerzip",
-        "derived": true
+        "expr": "manufacturerzip"
       },
       "MatchBillToReceipt": {
         "kind": "column",
-        "expr": "matchbilltoreceipt",
-        "derived": true
+        "expr": "matchbilltoreceipt"
       },
       "MatrixItemNameTemplate": {
         "kind": "column",
-        "expr": "matrixitemnametemplate",
-        "derived": true
+        "expr": "matrixitemnametemplate"
       },
       "MatrixOptionList": {
         "kind": "unsupported"
       },
       "MatrixType": {
         "kind": "column",
-        "expr": "matrixtype",
-        "derived": true
+        "expr": "matrixtype"
       },
       "MaxDonationAmount": {
         "kind": "column",
-        "expr": "maxdonationamount",
-        "derived": true
+        "expr": "maxdonationamount"
       },
       "MaximumQuantity": {
         "kind": "column",
-        "expr": "maximumquantity",
-        "derived": true
+        "expr": "maximumquantity"
       },
       "MetaTagHtml": {
         "kind": "column",
-        "expr": "metataghtml",
-        "derived": true
+        "expr": "metataghtml"
       },
       "MinimumQuantity": {
         "kind": "column",
-        "expr": "minimumquantity",
-        "derived": true
+        "expr": "minimumquantity"
       },
       "MinimumQuantityUnits": {
         "kind": "column",
-        "expr": "minimumquantityunits",
-        "derived": true
+        "expr": "minimumquantityunits"
       },
       "Mpn": {
         "kind": "column",
-        "expr": "mpn",
-        "derived": true
+        "expr": "mpn"
       },
       "MultManufactureAddr": {
         "kind": "column",
-        "expr": "multmanufactureaddr",
-        "derived": true
+        "expr": "multmanufactureaddr"
       },
       "NexTagCategory": {
         "kind": "column",
-        "expr": "nextagcategory",
-        "derived": true
+        "expr": "nextagcategory"
       },
       "NextInvtCountDate": {
         "kind": "column",
-        "expr": "nextinvtcountdate",
-        "derived": true
+        "expr": "nextinvtcountdate"
       },
       "NoPriceMessage": {
         "kind": "column",
-        "expr": "nopricemessage",
-        "derived": true
+        "expr": "nopricemessage"
       },
       "OfferSupport": {
         "kind": "column",
-        "expr": "offersupport",
-        "derived": true
+        "expr": "offersupport"
       },
       "OnHandValueMli": {
         "kind": "column",
-        "expr": "onhandvaluemli",
-        "derived": true
+        "expr": "onhandvaluemli"
       },
       "OnSpecial": {
         "kind": "column",
-        "expr": "onspecial",
-        "derived": true
+        "expr": "onspecial"
       },
       "OriginalItemSubtype": {
         "kind": "column",
-        "expr": "originalitemsubtype",
-        "derived": true
+        "expr": "originalitemsubtype"
       },
       "OriginalItemType": {
         "kind": "column",
-        "expr": "originalitemtype",
-        "derived": true
+        "expr": "originalitemtype"
       },
       "OutOfStockBehavior": {
         "kind": "column",
-        "expr": "outofstockbehavior",
-        "derived": true
+        "expr": "outofstockbehavior"
       },
       "OutOfStockMessage": {
         "kind": "column",
-        "expr": "outofstockmessage",
-        "derived": true
+        "expr": "outofstockmessage"
       },
       "OverallQuantityPricingType": {
         "kind": "column",
-        "expr": "overallquantitypricingtype",
-        "derived": true
+        "expr": "overallquantitypricingtype"
       },
       "PageTitle": {
         "kind": "column",
-        "expr": "pagetitle",
-        "derived": true
+        "expr": "pagetitle"
       },
       "Parent": {
         "kind": "ref",
@@ -3222,494 +2789,400 @@
       },
       "PeriodicLotSizeDays": {
         "kind": "column",
-        "expr": "periodiclotsizedays",
-        "derived": true
+        "expr": "periodiclotsizedays"
       },
       "PeriodicLotSizeType": {
         "kind": "column",
-        "expr": "periodiclotsizetype",
-        "derived": true
+        "expr": "periodiclotsizetype"
       },
       "PlanningItemCategory": {
         "kind": "column",
-        "expr": "planningitemcategory",
-        "derived": true
+        "expr": "planningitemcategory"
       },
       "PreferenceCriterion": {
         "kind": "column",
-        "expr": "preferencecriterion",
-        "derived": true
+        "expr": "preferencecriterion"
       },
       "PreferredLocation": {
         "kind": "column",
-        "expr": "preferredlocation",
-        "derived": true
+        "expr": "preferredlocation"
       },
       "PreferredStockLevel": {
         "kind": "column",
-        "expr": "preferredstocklevel",
-        "derived": true
+        "expr": "preferredstocklevel"
       },
       "PreferredStockLevelDays": {
         "kind": "column",
-        "expr": "preferredstockleveldays",
-        "derived": true
+        "expr": "preferredstockleveldays"
       },
       "PreferredStockLevelUnits": {
         "kind": "column",
-        "expr": "preferredstocklevelunits",
-        "derived": true
+        "expr": "preferredstocklevelunits"
       },
       "PresentationItemList": {
         "kind": "unsupported"
       },
       "PricesIncludeTax": {
         "kind": "column",
-        "expr": "pricesincludetax",
-        "derived": true
+        "expr": "pricesincludetax"
       },
       "PricingGroup": {
         "kind": "column",
-        "expr": "pricinggroup",
-        "derived": true
+        "expr": "pricinggroup"
       },
       "PricingMatrix": {
         "kind": "column",
-        "expr": "pricingmatrix",
-        "derived": true
+        "expr": "pricingmatrix"
       },
       "Producer": {
         "kind": "column",
-        "expr": "producer",
-        "derived": true
+        "expr": "producer"
       },
       "ProductFeedList": {
         "kind": "unsupported"
       },
       "PurchaseDescription": {
         "kind": "column",
-        "expr": "purchasedescription",
-        "derived": true
+        "expr": "purchasedescription"
       },
       "PurchaseOrderAmount": {
         "kind": "column",
-        "expr": "purchaseorderamount",
-        "derived": true
+        "expr": "purchaseorderamount"
       },
       "PurchaseOrderQuantity": {
         "kind": "column",
-        "expr": "purchaseorderquantity",
-        "derived": true
+        "expr": "purchaseorderquantity"
       },
       "PurchaseOrderQuantityDiff": {
         "kind": "column",
-        "expr": "purchaseorderquantitydiff",
-        "derived": true
+        "expr": "purchaseorderquantitydiff"
       },
       "PurchasePriceVarianceAcct": {
         "kind": "column",
-        "expr": "purchasepricevarianceacct",
-        "derived": true
+        "expr": "purchasepricevarianceacct"
       },
       "PurchaseTaxCode": {
         "kind": "column",
-        "expr": "purchasetaxcode",
-        "derived": true
+        "expr": "purchasetaxcode"
       },
       "PurchaseUnit": {
         "kind": "column",
-        "expr": "purchaseunit",
-        "derived": true
+        "expr": "purchaseunit"
       },
       "QuantityAvailable": {
         "kind": "column",
-        "expr": "quantityavailable",
-        "derived": true
+        "expr": "quantityavailable"
       },
       "QuantityAvailableUnits": {
         "kind": "column",
-        "expr": "quantityavailableunits",
-        "derived": true
+        "expr": "quantityavailableunits"
       },
       "QuantityBackOrdered": {
         "kind": "column",
-        "expr": "quantitybackordered",
-        "derived": true
+        "expr": "quantitybackordered"
       },
       "QuantityCommitted": {
         "kind": "column",
-        "expr": "quantitycommitted",
-        "derived": true
+        "expr": "quantitycommitted"
       },
       "QuantityCommittedUnits": {
         "kind": "column",
-        "expr": "quantitycommittedunits",
-        "derived": true
+        "expr": "quantitycommittedunits"
       },
       "QuantityOnHand": {
         "kind": "column",
-        "expr": "quantityonhand",
-        "derived": true
+        "expr": "quantityonhand"
       },
       "QuantityOnHandUnits": {
         "kind": "column",
-        "expr": "quantityonhandunits",
-        "derived": true
+        "expr": "quantityonhandunits"
       },
       "QuantityOnOrder": {
         "kind": "column",
-        "expr": "quantityonorder",
-        "derived": true
+        "expr": "quantityonorder"
       },
       "QuantityOnOrderUnits": {
         "kind": "column",
-        "expr": "quantityonorderunits",
-        "derived": true
+        "expr": "quantityonorderunits"
       },
       "QuantityPricingSchedule": {
         "kind": "column",
-        "expr": "quantitypricingschedule",
-        "derived": true
+        "expr": "quantitypricingschedule"
       },
       "QuantityReorderUnits": {
         "kind": "column",
-        "expr": "quantityreorderunits",
-        "derived": true
+        "expr": "quantityreorderunits"
       },
       "Rate": {
         "kind": "column",
-        "expr": "rate",
-        "derived": true
+        "expr": "rate"
       },
       "ReceiptAmount": {
         "kind": "column",
-        "expr": "receiptamount",
-        "derived": true
+        "expr": "receiptamount"
       },
       "ReceiptQuantity": {
         "kind": "column",
-        "expr": "receiptquantity",
-        "derived": true
+        "expr": "receiptquantity"
       },
       "ReceiptQuantityDiff": {
         "kind": "column",
-        "expr": "receiptquantitydiff",
-        "derived": true
+        "expr": "receiptquantitydiff"
       },
       "RelatedItemsDescription": {
         "kind": "column",
-        "expr": "relateditemsdescription",
-        "derived": true
+        "expr": "relateditemsdescription"
       },
       "ReorderMultiple": {
         "kind": "column",
-        "expr": "reordermultiple",
-        "derived": true
+        "expr": "reordermultiple"
       },
       "ReorderPoint": {
         "kind": "column",
-        "expr": "reorderpoint",
-        "derived": true
+        "expr": "reorderpoint"
       },
       "ReorderPointUnits": {
         "kind": "column",
-        "expr": "reorderpointunits",
-        "derived": true
+        "expr": "reorderpointunits"
       },
       "RescheduleInDays": {
         "kind": "column",
-        "expr": "rescheduleindays",
-        "derived": true
+        "expr": "rescheduleindays"
       },
       "RescheduleOutDays": {
         "kind": "column",
-        "expr": "rescheduleoutdays",
-        "derived": true
+        "expr": "rescheduleoutdays"
       },
       "RevenueAllocationGroup": {
         "kind": "column",
-        "expr": "revenueallocationgroup",
-        "derived": true
+        "expr": "revenueallocationgroup"
       },
       "RevenueRecognitionRule": {
         "kind": "column",
-        "expr": "revenuerecognitionrule",
-        "derived": true
+        "expr": "revenuerecognitionrule"
       },
       "RevRecForecastRule": {
         "kind": "column",
-        "expr": "revrecforecastrule",
-        "derived": true
+        "expr": "revrecforecastrule"
       },
       "RevReclassFXAccount": {
         "kind": "column",
-        "expr": "revreclassfxaccount",
-        "derived": true
+        "expr": "revreclassfxaccount"
       },
       "RevRecSchedule": {
         "kind": "column",
-        "expr": "revrecschedule",
-        "derived": true
+        "expr": "revrecschedule"
       },
       "RoundUpAsComponent": {
         "kind": "column",
-        "expr": "roundupascomponent",
-        "derived": true
+        "expr": "roundupascomponent"
       },
       "SafetyStockLevel": {
         "kind": "column",
-        "expr": "safetystocklevel",
-        "derived": true
+        "expr": "safetystocklevel"
       },
       "SafetyStockLevelDays": {
         "kind": "column",
-        "expr": "safetystockleveldays",
-        "derived": true
+        "expr": "safetystockleveldays"
       },
       "SafetyStockLevelUnits": {
         "kind": "column",
-        "expr": "safetystocklevelunits",
-        "derived": true
+        "expr": "safetystocklevelunits"
       },
       "SalesDescription": {
         "kind": "column",
-        "expr": "salesdescription",
-        "derived": true
+        "expr": "salesdescription"
       },
       "SalesTaxCode": {
         "kind": "column",
-        "expr": "salestaxcode",
-        "derived": true
+        "expr": "salestaxcode"
       },
       "SaleUnit": {
         "kind": "column",
-        "expr": "saleunit",
-        "derived": true
+        "expr": "saleunit"
       },
       "ScheduleBCode": {
         "kind": "column",
-        "expr": "schedulebcode",
-        "derived": true
+        "expr": "schedulebcode"
       },
       "ScheduleBNumber": {
         "kind": "column",
-        "expr": "schedulebnumber",
-        "derived": true
+        "expr": "schedulebnumber"
       },
       "ScheduleBQuantity": {
         "kind": "column",
-        "expr": "schedulebquantity",
-        "derived": true
+        "expr": "schedulebquantity"
       },
       "SearchKeywords": {
         "kind": "column",
-        "expr": "searchkeywords",
-        "derived": true
+        "expr": "searchkeywords"
       },
       "SeasonalDemand": {
         "kind": "column",
-        "expr": "seasonaldemand",
-        "derived": true
+        "expr": "seasonaldemand"
       },
       "SecondaryBaseUnit": {
         "kind": "column",
-        "expr": "secondarybaseunit",
-        "derived": true
+        "expr": "secondarybaseunit"
       },
       "SecondaryConsumptionUnit": {
         "kind": "column",
-        "expr": "secondaryconsumptionunit",
-        "derived": true
+        "expr": "secondaryconsumptionunit"
       },
       "SecondaryPurchaseUnit": {
         "kind": "column",
-        "expr": "secondarypurchaseunit",
-        "derived": true
+        "expr": "secondarypurchaseunit"
       },
       "SecondarySaleUnit": {
         "kind": "column",
-        "expr": "secondarysaleunit",
-        "derived": true
+        "expr": "secondarysaleunit"
       },
       "SecondaryStockUnit": {
         "kind": "column",
-        "expr": "secondarystockunit",
-        "derived": true
+        "expr": "secondarystockunit"
       },
       "SecondaryUnitsType": {
         "kind": "column",
-        "expr": "secondaryunitstype",
-        "derived": true
+        "expr": "secondaryunitstype"
       },
       "ShipIndividually": {
         "kind": "column",
-        "expr": "shipindividually",
-        "derived": true
+        "expr": "shipindividually"
       },
       "ShipPackage": {
         "kind": "column",
-        "expr": "shippackage",
-        "derived": true
+        "expr": "shippackage"
       },
       "ShippingCost": {
         "kind": "column",
-        "expr": "shippingcost",
-        "derived": true
+        "expr": "shippingcost"
       },
       "ShippingCostUnits": {
         "kind": "column",
-        "expr": "shippingcostunits",
-        "derived": true
+        "expr": "shippingcostunits"
       },
       "ShoppingDotComCategory": {
         "kind": "column",
-        "expr": "shoppingdotcomcategory",
-        "derived": true
+        "expr": "shoppingdotcomcategory"
       },
       "ShopzillaCategoryId": {
         "kind": "column",
-        "expr": "shopzillacategoryid",
-        "derived": true
+        "expr": "shopzillacategoryid"
       },
       "ShowDefaultDonationAmount": {
         "kind": "column",
-        "expr": "showdefaultdonationamount",
-        "derived": true
+        "expr": "showdefaultdonationamount"
       },
       "SiteCategoryList": {
         "kind": "unsupported"
       },
       "SitemapPriority": {
         "kind": "column",
-        "expr": "sitemappriority",
-        "derived": true
+        "expr": "sitemappriority"
       },
       "SoftDescriptor": {
         "kind": "column",
-        "expr": "softdescriptor",
-        "derived": true
+        "expr": "softdescriptor"
       },
       "SpecialsDescription": {
         "kind": "column",
-        "expr": "specialsdescription",
-        "derived": true
+        "expr": "specialsdescription"
       },
       "StockDescription": {
         "kind": "column",
-        "expr": "stockdescription",
-        "derived": true
+        "expr": "stockdescription"
       },
       "StockUnit": {
         "kind": "column",
-        "expr": "stockunit",
-        "derived": true
+        "expr": "stockunit"
       },
       "StoreDescription": {
         "kind": "column",
-        "expr": "storedescription",
-        "derived": true
+        "expr": "storedescription"
       },
       "StoreDetailedDescription": {
         "kind": "column",
-        "expr": "storedetaileddescription",
-        "derived": true
+        "expr": "storedetaileddescription"
       },
       "StoreDisplayImage": {
         "kind": "column",
-        "expr": "storedisplayimage",
-        "derived": true
+        "expr": "storedisplayimage"
       },
       "StoreDisplayName": {
         "kind": "column",
-        "expr": "storedisplayname",
-        "derived": true
+        "expr": "storedisplayname"
       },
       "StoreDisplayThumbnail": {
         "kind": "column",
-        "expr": "storedisplaythumbnail",
-        "derived": true
+        "expr": "storedisplaythumbnail"
       },
       "StoreItemTemplate": {
         "kind": "column",
-        "expr": "storeitemtemplate",
-        "derived": true
+        "expr": "storeitemtemplate"
       },
       "SubsidiaryList": {
-        "kind": "unsupported"
+        "kind": "ref",
+        "column": "subsidiary"
       },
       "SupplyLotSizingMethod": {
         "kind": "column",
-        "expr": "supplylotsizingmethod",
-        "derived": true
+        "expr": "supplylotsizingmethod"
       },
       "SupplyReplenishmentMethod": {
         "kind": "column",
-        "expr": "supplyreplenishmentmethod",
-        "derived": true
+        "expr": "supplyreplenishmentmethod"
       },
       "SupplyTimeFence": {
         "kind": "column",
-        "expr": "supplytimefence",
-        "derived": true
+        "expr": "supplytimefence"
       },
       "SupplyType": {
         "kind": "column",
-        "expr": "supplytype",
-        "derived": true
+        "expr": "supplytype"
       },
       "TaxSchedule": {
         "kind": "column",
-        "expr": "taxschedule",
-        "derived": true
+        "expr": "taxschedule"
       },
       "TotalValue": {
         "kind": "column",
-        "expr": "totalvalue",
-        "derived": true
+        "expr": "totalvalue"
       },
       "TrackLandedCost": {
         "kind": "column",
-        "expr": "tracklandedcost",
-        "derived": true
+        "expr": "tracklandedcost"
       },
       "TransferPrice": {
         "kind": "column",
-        "expr": "transferprice",
-        "derived": true
+        "expr": "transferprice"
       },
       "TranslationsList": {
         "kind": "unsupported"
       },
       "UnitsType": {
         "kind": "column",
-        "expr": "unitstype",
-        "derived": true
+        "expr": "unitstype"
       },
       "UpcCode": {
         "kind": "column",
-        "expr": "upccode",
-        "derived": true
+        "expr": "upccode"
       },
       "UpperWarningLimit": {
         "kind": "column",
-        "expr": "upperwarninglimit",
-        "derived": true
+        "expr": "upperwarninglimit"
       },
       "UrlComponent": {
         "kind": "column",
-        "expr": "urlcomponent",
-        "derived": true
+        "expr": "urlcomponent"
       },
       "UseBins": {
         "kind": "column",
         "expr": "usebins",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "UseMarginalRates": {
         "kind": "column",
         "expr": "usemarginalrates",
-        "derived": true,
         "valueMap": "booleanString"
       },
       "Vendor": {
@@ -3718,48 +3191,39 @@
       },
       "VendorName": {
         "kind": "column",
-        "expr": "vendorname",
-        "derived": true
+        "expr": "vendorname"
       },
       "VsoeDeferral": {
         "kind": "column",
-        "expr": "vsoedeferral",
-        "derived": true
+        "expr": "vsoedeferral"
       },
       "VsoeDelivered": {
         "kind": "column",
-        "expr": "vsoedelivered",
-        "derived": true
+        "expr": "vsoedelivered"
       },
       "VsoePermitDiscount": {
         "kind": "column",
-        "expr": "vsoepermitdiscount",
-        "derived": true
+        "expr": "vsoepermitdiscount"
       },
       "VsoePrice": {
         "kind": "column",
-        "expr": "vsoeprice",
-        "derived": true
+        "expr": "vsoeprice"
       },
       "VsoeSopGroup": {
         "kind": "column",
-        "expr": "vsoesopgroup",
-        "derived": true
+        "expr": "vsoesopgroup"
       },
       "Weight": {
         "kind": "column",
-        "expr": "weight",
-        "derived": true
+        "expr": "weight"
       },
       "WeightUnit": {
         "kind": "column",
-        "expr": "weightunit",
-        "derived": true
+        "expr": "weightunit"
       },
       "WeightUnits": {
         "kind": "column",
-        "expr": "weightunits",
-        "derived": true
+        "expr": "weightunits"
       }
     }
   },
@@ -3803,13 +3267,11 @@
       },
       "AvailableToPartners": {
         "kind": "column",
-        "expr": "availabletopartners",
-        "derived": true
+        "expr": "availabletopartners"
       },
       "BillingSchedule": {
         "kind": "column",
-        "expr": "billingschedule",
-        "derived": true
+        "expr": "billingschedule"
       },
       "Class": {
         "kind": "ref",
@@ -3817,43 +3279,35 @@
       },
       "ContingentRevenueHandling": {
         "kind": "column",
-        "expr": "contingentrevenuehandling",
-        "derived": true
+        "expr": "contingentrevenuehandling"
       },
       "CostCategory": {
         "kind": "column",
-        "expr": "costcategory",
-        "derived": true
+        "expr": "costcategory"
       },
       "CostEstimate": {
         "kind": "column",
-        "expr": "costestimate",
-        "derived": true
+        "expr": "costestimate"
       },
       "CostEstimateType": {
         "kind": "column",
-        "expr": "costestimatetype",
-        "derived": true
+        "expr": "costestimatetype"
       },
       "CostEstimateUnits": {
         "kind": "column",
-        "expr": "costestimateunits",
-        "derived": true
+        "expr": "costestimateunits"
       },
       "CountryOfManufacture": {
         "kind": "column",
-        "expr": "countryofmanufacture",
-        "derived": true
+        "expr": "countryofmanufacture"
       },
       "CreateRevenuePlansOn": {
         "kind": "column",
-        "expr": "createrevenueplanson",
-        "derived": true
+        "expr": "createrevenueplanson"
       },
       "CreatedDate": {
         "kind": "column",
-        "expr": "createddate",
-        "derived": true
+        "expr": "createddate"
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -3861,23 +3315,19 @@
       },
       "CustomForm": {
         "kind": "column",
-        "expr": "customform",
-        "derived": true
+        "expr": "customform"
       },
       "DefaultItemShipMethod": {
         "kind": "column",
-        "expr": "defaultitemshipmethod",
-        "derived": true
+        "expr": "defaultitemshipmethod"
       },
       "DeferRevRec": {
         "kind": "column",
-        "expr": "deferrevrec",
-        "derived": true
+        "expr": "deferrevrec"
       },
       "DeferredRevenueAccount": {
         "kind": "column",
-        "expr": "deferredrevenueaccount",
-        "derived": true
+        "expr": "deferredrevenueaccount"
       },
       "Department": {
         "kind": "ref",
@@ -3885,154 +3335,125 @@
       },
       "DirectRevenuePosting": {
         "kind": "column",
-        "expr": "directrevenueposting",
-        "derived": true
+        "expr": "directrevenueposting"
       },
       "DisplayName": {
         "kind": "column",
-        "expr": "displayname",
-        "derived": true
+        "expr": "displayname"
       },
       "DontShowPrice": {
         "kind": "column",
-        "expr": "dontshowprice",
-        "derived": true
+        "expr": "dontshowprice"
       },
       "EnforceMinQtyInternally": {
         "kind": "column",
-        "expr": "enforceminqtyinternally",
-        "derived": true
+        "expr": "enforceminqtyinternally"
       },
       "ExcludeFromSitemap": {
         "kind": "column",
-        "expr": "excludefromsitemap",
-        "derived": true
+        "expr": "excludefromsitemap"
       },
       "ExternalId": {
         "kind": "column",
-        "expr": "externalid",
-        "derived": true
+        "expr": "externalid"
       },
       "FeaturedDescription": {
         "kind": "column",
-        "expr": "featureddescription",
-        "derived": true
+        "expr": "featureddescription"
       },
       "HandlingCost": {
         "kind": "column",
-        "expr": "handlingcost",
-        "derived": true
+        "expr": "handlingcost"
       },
       "HandlingCostUnits": {
         "kind": "column",
-        "expr": "handlingcostunits",
-        "derived": true
+        "expr": "handlingcostunits"
       },
       "HazmatHazardClass": {
         "kind": "column",
-        "expr": "hazmathazardclass",
-        "derived": true
+        "expr": "hazmathazardclass"
       },
       "HazmatId": {
         "kind": "column",
-        "expr": "hazmatid",
-        "derived": true
+        "expr": "hazmatid"
       },
       "HazmatItemUnits": {
         "kind": "column",
-        "expr": "hazmatitemunits",
-        "derived": true
+        "expr": "hazmatitemunits"
       },
       "HazmatItemUnitsQty": {
         "kind": "column",
-        "expr": "hazmatitemunitsqty",
-        "derived": true
+        "expr": "hazmatitemunitsqty"
       },
       "HazmatPackingGroup": {
         "kind": "column",
-        "expr": "hazmatpackinggroup",
-        "derived": true
+        "expr": "hazmatpackinggroup"
       },
       "HazmatShippingName": {
         "kind": "column",
-        "expr": "hazmatshippingname",
-        "derived": true
+        "expr": "hazmatshippingname"
       },
       "IncludeChildren": {
         "kind": "column",
-        "expr": "includechildren",
-        "derived": true
+        "expr": "includechildren"
       },
       "IncomeAccount": {
         "kind": "column",
-        "expr": "incomeaccount",
-        "derived": true
+        "expr": "incomeaccount"
       },
       "IsDonationItem": {
         "kind": "column",
-        "expr": "isdonationitem",
-        "derived": true
+        "expr": "isdonationitem"
       },
       "IsFulfillable": {
         "kind": "column",
-        "expr": "isfulfillable",
-        "derived": true
+        "expr": "isfulfillable"
       },
       "IsGcoCompliant": {
         "kind": "column",
-        "expr": "isgcocompliant",
-        "derived": true
+        "expr": "isgcocompliant"
       },
       "IsHazmatItem": {
         "kind": "column",
-        "expr": "ishazmatitem",
-        "derived": true
+        "expr": "ishazmatitem"
       },
       "IsInactive": {
         "kind": "column",
-        "expr": "isinactive",
-        "derived": true
+        "expr": "isinactive"
       },
       "IsOnline": {
         "kind": "column",
-        "expr": "isonline",
-        "derived": true
+        "expr": "isonline"
       },
       "IsTaxable": {
         "kind": "column",
-        "expr": "istaxable",
-        "derived": true
+        "expr": "istaxable"
       },
       "IssueProduct": {
         "kind": "column",
-        "expr": "issueproduct",
-        "derived": true
+        "expr": "issueproduct"
       },
       "ItemCarrier": {
         "kind": "column",
-        "expr": "itemcarrier",
-        "derived": true
+        "expr": "itemcarrier"
       },
       "ItemId": {
         "kind": "column",
-        "expr": "itemid",
-        "derived": true
+        "expr": "itemid"
       },
       "ItemOptionsList": {
         "kind": "unsupported"
       },
       "ItemRevenueCategory": {
         "kind": "column",
-        "expr": "itemrevenuecategory",
-        "derived": true
+        "expr": "itemrevenuecategory"
       },
       "ItemShipMethodList": {
         "kind": "unsupported"
       },
       "LastModifiedDate": {
         "kind": "column",
-        "expr": "lastmodifieddate",
-        "derived": true
+        "expr": "lastmodifieddate"
       },
       "Location": {
         "kind": "ref",
@@ -4040,129 +3461,105 @@
       },
       "Manufacturer": {
         "kind": "column",
-        "expr": "manufacturer",
-        "derived": true
+        "expr": "manufacturer"
       },
       "ManufacturerAddr1": {
         "kind": "column",
-        "expr": "manufactureraddr1",
-        "derived": true
+        "expr": "manufactureraddr1"
       },
       "ManufacturerCity": {
         "kind": "column",
-        "expr": "manufacturercity",
-        "derived": true
+        "expr": "manufacturercity"
       },
       "ManufacturerState": {
         "kind": "column",
-        "expr": "manufacturerstate",
-        "derived": true
+        "expr": "manufacturerstate"
       },
       "ManufacturerTariff": {
         "kind": "column",
-        "expr": "manufacturertariff",
-        "derived": true
+        "expr": "manufacturertariff"
       },
       "ManufacturerTaxId": {
         "kind": "column",
-        "expr": "manufacturertaxid",
-        "derived": true
+        "expr": "manufacturertaxid"
       },
       "ManufacturerZip": {
         "kind": "column",
-        "expr": "manufacturerzip",
-        "derived": true
+        "expr": "manufacturerzip"
       },
       "MatrixItemNameTemplate": {
         "kind": "column",
-        "expr": "matrixitemnametemplate",
-        "derived": true
+        "expr": "matrixitemnametemplate"
       },
       "MatrixOptionList": {
         "kind": "unsupported"
       },
       "MatrixType": {
         "kind": "column",
-        "expr": "matrixtype",
-        "derived": true
+        "expr": "matrixtype"
       },
       "MaxDonationAmount": {
         "kind": "column",
-        "expr": "maxdonationamount",
-        "derived": true
+        "expr": "maxdonationamount"
       },
       "MaximumQuantity": {
         "kind": "column",
-        "expr": "maximumquantity",
-        "derived": true
+        "expr": "maximumquantity"
       },
       "MetaTagHtml": {
         "kind": "column",
-        "expr": "metataghtml",
-        "derived": true
+        "expr": "metataghtml"
       },
       "MinimumQuantity": {
         "kind": "column",
-        "expr": "minimumquantity",
-        "derived": true
+        "expr": "minimumquantity"
       },
       "MinimumQuantityUnits": {
         "kind": "column",
-        "expr": "minimumquantityunits",
-        "derived": true
+        "expr": "minimumquantityunits"
       },
       "Mpn": {
         "kind": "column",
-        "expr": "mpn",
-        "derived": true
+        "expr": "mpn"
       },
       "MultManufactureAddr": {
         "kind": "column",
-        "expr": "multmanufactureaddr",
-        "derived": true
+        "expr": "multmanufactureaddr"
       },
       "NexTagCategory": {
         "kind": "column",
-        "expr": "nextagcategory",
-        "derived": true
+        "expr": "nextagcategory"
       },
       "NoPriceMessage": {
         "kind": "column",
-        "expr": "nopricemessage",
-        "derived": true
+        "expr": "nopricemessage"
       },
       "NullFieldList": {
         "kind": "unsupported"
       },
       "OfferSupport": {
         "kind": "column",
-        "expr": "offersupport",
-        "derived": true
+        "expr": "offersupport"
       },
       "OnSpecial": {
         "kind": "column",
-        "expr": "onspecial",
-        "derived": true
+        "expr": "onspecial"
       },
       "OutOfStockBehavior": {
         "kind": "column",
-        "expr": "outofstockbehavior",
-        "derived": true
+        "expr": "outofstockbehavior"
       },
       "OutOfStockMessage": {
         "kind": "column",
-        "expr": "outofstockmessage",
-        "derived": true
+        "expr": "outofstockmessage"
       },
       "OverallQuantityPricingType": {
         "kind": "column",
-        "expr": "overallquantitypricingtype",
-        "derived": true
+        "expr": "overallquantitypricingtype"
       },
       "PageTitle": {
         "kind": "column",
-        "expr": "pagetitle",
-        "derived": true
+        "expr": "pagetitle"
       },
       "Parent": {
         "kind": "ref",
@@ -4170,268 +3567,219 @@
       },
       "PreferenceCriterion": {
         "kind": "column",
-        "expr": "preferencecriterion",
-        "derived": true
+        "expr": "preferencecriterion"
       },
       "PresentationItemList": {
         "kind": "unsupported"
       },
       "PricesIncludeTax": {
         "kind": "column",
-        "expr": "pricesincludetax",
-        "derived": true
+        "expr": "pricesincludetax"
       },
       "PricingGroup": {
         "kind": "column",
-        "expr": "pricinggroup",
-        "derived": true
+        "expr": "pricinggroup"
       },
       "PricingMatrix": {
         "kind": "column",
-        "expr": "pricingmatrix",
-        "derived": true
+        "expr": "pricingmatrix"
       },
       "Producer": {
         "kind": "column",
-        "expr": "producer",
-        "derived": true
+        "expr": "producer"
       },
       "ProductFeedList": {
         "kind": "unsupported"
       },
       "PurchaseTaxCode": {
         "kind": "column",
-        "expr": "purchasetaxcode",
-        "derived": true
+        "expr": "purchasetaxcode"
       },
       "QuantityPricingSchedule": {
         "kind": "column",
-        "expr": "quantitypricingschedule",
-        "derived": true
+        "expr": "quantitypricingschedule"
       },
       "Rate": {
         "kind": "column",
-        "expr": "rate",
-        "derived": true
+        "expr": "rate"
       },
       "RelatedItemsDescription": {
         "kind": "column",
-        "expr": "relateditemsdescription",
-        "derived": true
+        "expr": "relateditemsdescription"
       },
       "RevRecForecastRule": {
         "kind": "column",
-        "expr": "revrecforecastrule",
-        "derived": true
+        "expr": "revrecforecastrule"
       },
       "RevRecSchedule": {
         "kind": "column",
-        "expr": "revrecschedule",
-        "derived": true
+        "expr": "revrecschedule"
       },
       "RevReclassFXAccount": {
         "kind": "column",
-        "expr": "revreclassfxaccount",
-        "derived": true
+        "expr": "revreclassfxaccount"
       },
       "RevenueAllocationGroup": {
         "kind": "column",
-        "expr": "revenueallocationgroup",
-        "derived": true
+        "expr": "revenueallocationgroup"
       },
       "RevenueRecognitionRule": {
         "kind": "column",
-        "expr": "revenuerecognitionrule",
-        "derived": true
+        "expr": "revenuerecognitionrule"
       },
       "SaleUnit": {
         "kind": "column",
-        "expr": "saleunit",
-        "derived": true
+        "expr": "saleunit"
       },
       "SalesDescription": {
         "kind": "column",
-        "expr": "salesdescription",
-        "derived": true
+        "expr": "salesdescription"
       },
       "SalesTaxCode": {
         "kind": "column",
-        "expr": "salestaxcode",
-        "derived": true
+        "expr": "salestaxcode"
       },
       "ScheduleBCode": {
         "kind": "column",
-        "expr": "schedulebcode",
-        "derived": true
+        "expr": "schedulebcode"
       },
       "ScheduleBNumber": {
         "kind": "column",
-        "expr": "schedulebnumber",
-        "derived": true
+        "expr": "schedulebnumber"
       },
       "ScheduleBQuantity": {
         "kind": "column",
-        "expr": "schedulebquantity",
-        "derived": true
+        "expr": "schedulebquantity"
       },
       "SearchKeywords": {
         "kind": "column",
-        "expr": "searchkeywords",
-        "derived": true
+        "expr": "searchkeywords"
       },
       "ShipIndividually": {
         "kind": "column",
-        "expr": "shipindividually",
-        "derived": true
+        "expr": "shipindividually"
       },
       "ShipPackage": {
         "kind": "column",
-        "expr": "shippackage",
-        "derived": true
+        "expr": "shippackage"
       },
       "ShippingCost": {
         "kind": "column",
-        "expr": "shippingcost",
-        "derived": true
+        "expr": "shippingcost"
       },
       "ShippingCostUnits": {
         "kind": "column",
-        "expr": "shippingcostunits",
-        "derived": true
+        "expr": "shippingcostunits"
       },
       "ShoppingDotComCategory": {
         "kind": "column",
-        "expr": "shoppingdotcomcategory",
-        "derived": true
+        "expr": "shoppingdotcomcategory"
       },
       "ShopzillaCategoryId": {
         "kind": "column",
-        "expr": "shopzillacategoryid",
-        "derived": true
+        "expr": "shopzillacategoryid"
       },
       "ShowDefaultDonationAmount": {
         "kind": "column",
-        "expr": "showdefaultdonationamount",
-        "derived": true
+        "expr": "showdefaultdonationamount"
       },
       "SiteCategoryList": {
         "kind": "unsupported"
       },
       "SitemapPriority": {
         "kind": "column",
-        "expr": "sitemappriority",
-        "derived": true
+        "expr": "sitemappriority"
       },
       "SoftDescriptor": {
         "kind": "column",
-        "expr": "softdescriptor",
-        "derived": true
+        "expr": "softdescriptor"
       },
       "SpecialsDescription": {
         "kind": "column",
-        "expr": "specialsdescription",
-        "derived": true
+        "expr": "specialsdescription"
       },
       "StockDescription": {
         "kind": "column",
-        "expr": "stockdescription",
-        "derived": true
+        "expr": "stockdescription"
       },
       "StoreDescription": {
         "kind": "column",
-        "expr": "storedescription",
-        "derived": true
+        "expr": "storedescription"
       },
       "StoreDetailedDescription": {
         "kind": "column",
-        "expr": "storedetaileddescription",
-        "derived": true
+        "expr": "storedetaileddescription"
       },
       "StoreDisplayImage": {
         "kind": "column",
-        "expr": "storedisplayimage",
-        "derived": true
+        "expr": "storedisplayimage"
       },
       "StoreDisplayName": {
         "kind": "column",
-        "expr": "storedisplayname",
-        "derived": true
+        "expr": "storedisplayname"
       },
       "StoreDisplayThumbnail": {
         "kind": "column",
-        "expr": "storedisplaythumbnail",
-        "derived": true
+        "expr": "storedisplaythumbnail"
       },
       "StoreItemTemplate": {
         "kind": "column",
-        "expr": "storeitemtemplate",
-        "derived": true
+        "expr": "storeitemtemplate"
       },
       "SubsidiaryList": {
-        "kind": "unsupported"
+        "kind": "ref",
+        "column": "subsidiary"
       },
       "TaxSchedule": {
         "kind": "column",
-        "expr": "taxschedule",
-        "derived": true
+        "expr": "taxschedule"
       },
       "TranslationsList": {
         "kind": "unsupported"
       },
       "UnitsType": {
         "kind": "column",
-        "expr": "unitstype",
-        "derived": true
+        "expr": "unitstype"
       },
       "UpcCode": {
         "kind": "column",
-        "expr": "upccode",
-        "derived": true
+        "expr": "upccode"
       },
       "UrlComponent": {
         "kind": "column",
-        "expr": "urlcomponent",
-        "derived": true
+        "expr": "urlcomponent"
       },
       "UseMarginalRates": {
         "kind": "column",
-        "expr": "usemarginalrates",
-        "derived": true
+        "expr": "usemarginalrates"
       },
       "VsoeDeferral": {
         "kind": "column",
-        "expr": "vsoedeferral",
-        "derived": true
+        "expr": "vsoedeferral"
       },
       "VsoeDelivered": {
         "kind": "column",
-        "expr": "vsoedelivered",
-        "derived": true
+        "expr": "vsoedelivered"
       },
       "VsoePermitDiscount": {
         "kind": "column",
-        "expr": "vsoepermitdiscount",
-        "derived": true
+        "expr": "vsoepermitdiscount"
       },
       "VsoePrice": {
         "kind": "column",
-        "expr": "vsoeprice",
-        "derived": true
+        "expr": "vsoeprice"
       },
       "VsoeSopGroup": {
         "kind": "column",
-        "expr": "vsoesopgroup",
-        "derived": true
+        "expr": "vsoesopgroup"
       },
       "Weight": {
         "kind": "column",
-        "expr": "weight",
-        "derived": true
+        "expr": "weight"
       },
       "WeightUnit": {
         "kind": "column",
-        "expr": "weightunit",
-        "derived": true
+        "expr": "weightunit"
       }
     }
   }

@@ -5,7 +5,6 @@ import singer
 import singer.utils as singer_utils
 from singer import Transformer, metadata, metrics
 from requests.exceptions import RequestException
-from jsonpath_ng import jsonpath, parse
 import json
 from zeep.helpers import serialize_object
 from tap_netsuite.netsuite import AUTH_METHOD_OAUTH2
@@ -85,7 +84,7 @@ def soap_line(line, sign):
 def soap_value(expression, value, is_boolean=False, line_sign=1):
     """Convert one SuiteQL field value to SOAP's format, based on its suiteql_streams.json mapping."""
     kind = expression['kind']
-    if kind in ('ref', 'mainlineRef'):
+    if kind in ('ref', 'mainline'):
         return soap_ref(value)
     if kind == 'customFields':
         if not value:

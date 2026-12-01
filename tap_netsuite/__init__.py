@@ -41,7 +41,7 @@ import singer.utils as singer_utils
 from singer import metadata, metrics
 import tap_netsuite.netsuite as netsuite
 from tap_netsuite.netsuite import NetSuite
-from tap_netsuite.netsuite.exceptions import TapNetSuiteException, TapNetSuiteQuotaExceededException, SymonException
+from tap_netsuite.netsuite.exceptions import TapNetSuiteException, SymonException
 from tap_netsuite.sync import (sync_stream, get_stream_version)
 import requests
 
@@ -424,9 +424,6 @@ def main_impl():
 def main():
     try:
         main_impl()
-    except TapNetSuiteQuotaExceededException as e:
-        LOGGER.critical(e)
-        sys.exit(2)
     except TapNetSuiteException as e:
         LOGGER.critical(e)
         sys.exit(1)

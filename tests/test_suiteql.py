@@ -63,15 +63,15 @@ class TestIncrementalPredicate(unittest.TestCase):
     def test_utc(self):
         self.assertEqual(
             incremental_predicate('c.lastmodifieddate', '2024-01-01T00:00:00Z'),
-            "c.lastmodifieddate >= TO_DATE('2024-01-01 00:00:00', 'YYYY-MM-DD HH24:MI:SS')"
+            "c.lastmodifieddate >= TO_TIMESTAMP_TZ('2024-01-01 00:00:00 +00:00', 'YYYY-MM-DD HH24:MI:SS TZH:TZM')"
         )
 
     def test_negative_offset_converted_to_utc(self):
-        self.assertIn("'2024-01-01 05:00:00'",
+        self.assertIn("'2024-01-01 05:00:00 +00:00'",
                       incremental_predicate('d', '2024-01-01T00:00:00-05:00'))
 
     def test_positive_offset_and_fraction(self):
-        self.assertIn("'2023-12-31 22:00:00'",
+        self.assertIn("'2023-12-31 22:00:00 +00:00'",
                       incremental_predicate('d', '2024-01-01T00:00:00.123+02:00'))
 
     def test_empty(self):
@@ -94,6 +94,18 @@ class TestSuiteQLClientRequests(unittest.TestCase):
         with self.assertRaises(SymonException) as raised:
             self.client.execute('SELECT 1')
         self.assertEqual(raised.exception.code, 'netSuite.NetSuiteOAuthFailed')
+
+    def test_metadata_401_refreshes_token_once(self):
+        self.session.get.side_effect = [response(401), response(200, {'properties': {'custentity_a': {}}})]
+        self.assertEqual(self.client.record_field_names('customer'), ['custentity_a'])
+        self.assertEqual(self.tokens.invalidations, 1)
+        self.assertEqual(self.session.get.call_count, 2)
+
+    def test_metadata_second_401_fails_without_another_retry(self):
+        self.session.get.side_effect = [response(401), response(401)]
+        with self.assertRaises(SymonException):
+            self.client.record_field_names('customer')
+        self.assertEqual(self.session.get.call_count, 2)
 
     def test_server_error_not_retried(self):
         self.session.post.side_effect = [response(503)]
@@ -175,7 +187,7 @@ class TestTransactionLines(unittest.TestCase):
         source.client = mock.Mock()
         source.client.iter_pages.return_value = [[row]]
         plan = {'query': SuiteQLQuery(select={}, from_clause='transaction t', key_column='t.id'),
-                'readers': {}, 'lines': {'ItemList': 'item'}}
+                'readers': {}, 'lines': {'ItemList': 'item'}, 'mainline': {}}
 
         records = source._assemble_page([{'keycol': 10}, {'keycol': 11}], plan)
 
@@ -188,6 +200,95 @@ class TestTransactionLines(unittest.TestCase):
         self.assertIsNone(sync.soap_value(expression, records[1]['ItemList']))
         query = source.client.iter_pages.call_args.args[0]
         self.assertEqual(query.tiebreak_column, 'tl.id')
+
+    def page_plan(self, lines, mainline):
+        return {'query': SuiteQLQuery(select={}, from_clause='transaction t', key_column='t.id'),
+                'readers': {}, 'lines': lines, 'mainline': mainline}
+
+    def line_row(self, transaction, is_main, item=None, department=None):
+        index = {soap_name: i for i, (soap_name, _, _) in enumerate(TRANSACTION_LINE_FIELDS)}
+        return {'parenttxn': transaction, 'ismainline': is_main,
+                f'l{index["item"]}': item, f'ln{index["item"]}': None if item is None else f'Item {item}',
+                f'l{index["department"]}': department,
+                f'ln{index["department"]}': None if department is None else f'Dept {department}'}
+
+    def test_item_lines_exclude_main_and_tax_lines(self):
+        source = SuiteQLDataSource({}, account='123')
+        source.client = mock.Mock()
+        source.client.iter_pages.return_value = [[self.line_row(10, 'F', item=7)]]
+
+        source._assemble_page([{'keycol': 10}], self.page_plan({'ItemList': 'item'}, {}))
+
+        sql = source.client.iter_pages.call_args.args[0].render()
+        self.assertIn("(tl.taxline = 'F')", sql)
+        self.assertIn("(tl.mainline = 'F')", sql)
+
+    def test_department_read_from_main_line_and_kept_out_of_item_lines(self):
+        source = SuiteQLDataSource({}, account='123')
+        source.client = mock.Mock()
+        source.client.iter_pages.return_value = [[
+            self.line_row(10, 'T', department=3), self.line_row(10, 'F', item=7, department=4)]]
+
+        records = source._assemble_page(
+            [{'keycol': 10}, {'keycol': 11}],
+            self.page_plan({'ItemList': 'item'}, {'Department': 'department'}))
+
+        sql = source.client.iter_pages.call_args.args[0].render()
+        self.assertIn("(tl.taxline = 'F')", sql)
+        self.assertNotIn("tl.mainline = 'F'", sql)
+        self.assertEqual(sync.soap_value({'kind': 'mainline', 'field': 'department'},
+                                         records[0]['Department'])['name'], 'Dept 3')
+        self.assertEqual([line['item']['id'] for line in records[0]['ItemList']], [7])
+        # A transaction without a main-line row gets no department rather than failing.
+        self.assertIsNone(records[1]['Department'])
+        self.assertIsNone(sync.soap_value({'kind': 'mainline', 'field': 'department'},
+                                          records[1]['Department']))
+
+    def test_department_alone_still_fetches_lines_once_without_item_list(self):
+        source = SuiteQLDataSource({}, account='123')
+        source.client = mock.Mock()
+        source.client.iter_pages.return_value = [[self.line_row(10, 'T', department=3)]]
+
+        records = source._assemble_page([{'keycol': 10}], self.page_plan({}, {'Department': 'department'}))
+
+        self.assertEqual(source.client.iter_pages.call_count, 1)
+        self.assertIn("(tl.mainline = 'T')", source.client.iter_pages.call_args.args[0].render())
+        self.assertEqual(records[0]['Department']['id'], 3)
+        self.assertNotIn('ItemList', records[0])
+
+    def test_purchase_order_expense_lines_split_from_item_lines(self):
+        source = SuiteQLDataSource(NS_OBJECT_DEFINITIONS, account='123')
+        source.client = mock.Mock()
+        source.client.iter_pages.return_value = [[
+            self.line_row(10, 'F', item=7), self.line_row(10, 'F', department=2)]]
+        source._custom_columns = mock.Mock(return_value=[])
+        plan = source._build_plan('PurchaseOrder', suiteql_datasource.SUITEQL_STREAM_METADATA['PurchaseOrder'],
+                                  ['ItemList', 'ExpenseList'], None)
+
+        record = source._assemble_page([{'keycol': 10}], plan)[0]
+
+        self.assertEqual([line['item']['id'] for line in record['ItemList']], [7])
+        self.assertEqual([line['department']['id'] for line in record['ExpenseList']], [2])
+        fields = suiteql_datasource.SUITEQL_STREAM_METADATA['PurchaseOrder']['fields']
+        expense = sync.soap_value(fields['ExpenseList'], record['ExpenseList'])
+        self.assertEqual(list(expense), ['expense'])
+        self.assertIsNone(sync.soap_value(fields['ExpenseList'], []))
+
+    def test_streams_without_line_type_keep_every_line(self):
+        source = SuiteQLDataSource({}, account='123')
+        source.client = mock.Mock()
+        source.client.iter_pages.return_value = [[
+            self.line_row(10, 'F', item=7), self.line_row(10, 'F')]]
+
+        record = source._assemble_page([{'keycol': 10}], self.page_plan({'ItemList': None}, {}))[0]
+
+        self.assertEqual(len(record['ItemList']), 2)
+
+    def test_no_line_query_when_neither_lines_nor_department_selected(self):
+        source = SuiteQLDataSource({}, account='123')
+        source.client = mock.Mock()
+        source._assemble_page([{'keycol': 10}], self.page_plan({}, {}))
+        source.client.iter_pages.assert_not_called()
 
     def test_custom_columns_merged_across_rows(self):
         source = SuiteQLDataSource({}, account='123')
@@ -212,7 +313,7 @@ class TestTransactionLines(unittest.TestCase):
         source.client.execute.return_value = [{'custentity_a': 1}]
         source.client.record_field_names.return_value = ['companyName', 'custentity_a', 'custentity_EMPTY']
 
-        self.assertEqual(source._custom_columns('customer', 'custentity', 'c', [], 'customer'),
+        self.assertEqual(source._custom_columns('customer', 'custentity', 'c', [], ['customer']),
                          ['custentity_a', 'custentity_empty'])
         source.client.record_field_names.assert_called_once_with('customer')
         # Only the sample query; metadata fields are not test-queried.
@@ -224,7 +325,7 @@ class TestTransactionLines(unittest.TestCase):
         source.client.execute.return_value = [{'custentity_a': 1}]
         source.client.record_field_names.side_effect = SymonException('forbidden', 'netSuite.NetSuiteQueryFailed')
 
-        self.assertEqual(source._custom_columns('customer', 'custentity', 'c', [], 'customer'),
+        self.assertEqual(source._custom_columns('customer', 'custentity', 'c', [], ['customer']),
                          ['custentity_a'])
 
     def test_custom_columns_merge_metadata_across_record_types(self):
@@ -273,7 +374,7 @@ class TestCurrenciesSuiteQL(unittest.TestCase):
     def test_every_selected_column_queried_without_a_test_query(self):
         list(self.source.query_stream(self.catalog_entry, None))
 
-        self.assertIn('inclinfxrateupdates',
+        self.assertIn('cur.symbol',
                       self.source.client.iter_pages.call_args.args[0].render().lower())
         self.source.client.execute.assert_not_called()
 
@@ -305,6 +406,31 @@ class TestQueryErrors(unittest.TestCase):
         self.assertIn('transaction, transactionline', str(error))
         self.assertIn("Field 'class'", str(error))
         self.assertNotIn('contact support', str(error))
+
+    def test_internal_error_names_tables_record_type_and_error_id(self):
+        sql = "SELECT t.id AS keycol FROM transaction t WHERE (t.recordtype = 'invoice') ORDER BY t.id ASC"
+        error = SuiteQLClient._query_error(response(500, {'o:errorDetails': [{
+            'detail': 'An unexpected error occurred. Error ID: mx4uqnej1hufp6tltlxg6',
+            'o:errorCode': 'UNEXPECTED_ERROR'}]}), sql)
+        self.assertEqual(error.code, 'netSuite.NetSuiteQueryFailed')
+        self.assertIn('internal error (500) while reading from: transaction (invoice)', str(error))
+        self.assertIn('Error ID: mx4uqnej1hufp6tltlxg6', str(error))
+        self.assertIn('NetSuite error code: UNEXPECTED_ERROR', str(error))
+        self.assertEqual(error.details['query'], sql)
+        self.assertEqual(error.details['status'], 500)
+
+    def test_error_without_a_body_still_names_tables(self):
+        resp = response(502)
+        resp.json.side_effect = ValueError('not json')
+        error = SuiteQLClient._query_error(resp, self.SQL)
+        self.assertIn('transaction, transactionline', str(error))
+        self.assertNotIn('NetSuite reported', str(error))
+        self.assertEqual(error.details['netSuiteDetail'], '')
+
+    def test_unexpected_status_names_tables(self):
+        error = self.query_error(404, 'Not found')
+        self.assertEqual(error.code, 'netSuite.NetSuiteQueryFailed')
+        self.assertIn('unexpected error (404) while reading from: transaction, transactionline', str(error))
 
 
 class TestCustomerPaymentsSuiteQL(unittest.TestCase):
@@ -344,17 +470,84 @@ class TestCustomerPaymentsSuiteQL(unittest.TestCase):
         self.assertNotIn('Balance', record)
 
 
-class TestMainlineRefs(unittest.TestCase):
-    def test_department_and_class_share_one_mainline_join(self):
-        source = SuiteQLDataSource(NS_OBJECT_DEFINITIONS, account='123')
-        plan = source._build_plan(
-            'Invoice', suiteql_datasource.SUITEQL_STREAM_METADATA['Invoice'],
-            ['Department', 'Class'], None
-        )
+class TestNoJoins(unittest.TestCase):
+    def setUp(self):
+        self.source = SuiteQLDataSource(NS_OBJECT_DEFINITIONS, account='123')
+
+    def plan(self, stream, display_names):
+        return self.source._build_plan(
+            stream, suiteql_datasource.SUITEQL_STREAM_METADATA[stream], display_names, None)
+
+    def test_department_and_class_come_from_the_line_query_not_a_join(self):
+        plan = self.plan('Invoice', ['Department', 'Class', 'TranId'])
         sql = plan['query'].render()
-        self.assertIn('BUILTIN.DF(ml.department) AS n0', sql)
-        self.assertIn('BUILTIN.DF(ml.class) AS n1', sql)
-        self.assertEqual(sql.count('LEFT JOIN transactionline ml'), 1)
+        self.assertNotIn('JOIN', sql)
+        self.assertNotIn('department', sql)
+        self.assertEqual(plan['mainline'], {'Department': 'department', 'Class': 'class'})
+        self.assertEqual(plan['unsupported'], [])
+        self.assertIn('t.tranid AS c2', sql)
+
+    def test_inventory_item_currency_read_from_the_item_table(self):
+        plan = self.plan('InventoryItem', ['Currency', 'ItemId'])
+        sql = plan['query'].render()
+        self.assertNotIn('JOIN', sql)
+        self.assertIn('i.currency AS c0, BUILTIN.DF(i.currency) AS n0', sql)
+        self.assertEqual(plan['unsupported'], [])
+
+    def test_inventory_adjustment_location_read_from_the_transaction_table(self):
+        plan = self.plan('InventoryAdjustment', ['AdjLocationRef', 'DepartmentRef'])
+        sql = plan['query'].render()
+        self.assertNotIn('JOIN', sql)
+        self.assertIn('t.location AS c0, BUILTIN.DF(t.location) AS n0', sql)
+        self.assertEqual(plan['mainline'], {'DepartmentRef': 'department'})
+
+    def test_address_lists_read_from_the_transaction_addresses(self):
+        for stream, names in (('SalesOrders', ['BillAddressList', 'ShipAddressList']),
+                              ('PurchaseOrder', ['BillAddressList', 'ShipAddressList']),
+                              ('CreditMemos', ['BillAddressList'])):
+            with self.subTest(stream=stream):
+                plan = self.plan(stream, names)
+                sql = plan['query'].render()
+                self.assertNotIn('JOIN', sql)
+                self.assertIn('t.billingaddress AS c0, BUILTIN.DF(t.billingaddress) AS n0', sql)
+                if 'ShipAddressList' in names:
+                    self.assertIn('t.shippingaddress AS c1, BUILTIN.DF(t.shippingaddress) AS n1', sql)
+                self.assertEqual(plan['unsupported'], [])
+
+    def test_subsidiary_and_partner_read_from_the_same_table(self):
+        for stream, name, sql_part in (
+                ('InventoryItem', 'SubsidiaryList', 'BUILTIN.DF(i.subsidiary)'),
+                ('Items', 'SubsidiaryList', 'BUILTIN.DF(i.subsidiary)'),
+                ('Classifications', 'subsidiaryList', '.subsidiary)'),
+                ('SalesOrders', 'PartnersList', 'BUILTIN.DF(t.partner)'),
+                ('CreditMemos', 'PartnersList', 'BUILTIN.DF(t.partner)')):
+            with self.subTest(stream=stream):
+                plan = self.plan(stream, [name])
+                sql = plan['query'].render()
+                self.assertNotIn('JOIN', sql)
+                self.assertIn(sql_part, sql)
+                self.assertEqual(plan['unsupported'], [])
+
+    def test_address_converted_to_a_soap_record_ref(self):
+        expression = suiteql_datasource.SUITEQL_STREAM_METADATA['SalesOrders']['fields']['BillAddressList']
+        self.assertEqual(sync.soap_value(expression, {'id': 12, 'name': 'Acme\n1 Main St'}),
+                         {'name': 'Acme\n1 Main St', 'internalId': '12', 'externalId': None, 'type': None})
+        self.assertIsNone(sync.soap_value(expression, {'id': None, 'name': None}))
+
+    def test_columns_netsuite_does_not_expose_are_unsupported(self):
+        self.assertEqual(self.plan('PriceLevel', ['UpdateExistingPrices'])['unsupported'],
+                         ['UpdateExistingPrices'])
+        self.assertEqual(self.plan('Currencies', ['InclInFxRateUpdates'])['unsupported'],
+                         ['InclInFxRateUpdates'])
+
+    def test_no_stream_queries_another_table(self):
+        for stream, metadata in suiteql_datasource.SUITEQL_STREAM_METADATA.items():
+            with self.subTest(stream=stream):
+                self.source._custom_columns = mock.Mock(return_value=[])
+                names = [name for name, field in metadata['fields'].items()
+                         if field['kind'] != 'transactionLines']
+                sql = self.plan(stream, names)['query'].render()
+                self.assertNotIn('JOIN', sql)
 
 
 class TestDatetimeColumns(unittest.TestCase):
@@ -371,13 +564,13 @@ class TestDatetimeColumns(unittest.TestCase):
             'Customer', self.metadata, ['lastModifiedDate'], None
         )
         self.assertEqual(plan['query'].select['c0'],
-                         "TO_CHAR(c.lastmodifieddate, 'YYYY-MM-DD HH24:MI:SS')")
+                         "TO_CHAR(c.lastmodifieddate, 'YYYY-MM-DD\"T\"HH24:MI:SSTZH:TZM')")
 
-    def test_transformer_formats_like_soap(self):
+    def transform(self, value):
         plan = self.source._build_plan(
             'Customer', self.metadata, ['lastModifiedDate'], None
         )
-        record = self.source._assemble_page([{'c0': '2024-03-05 14:07:09', 'keycol': 1}], plan)[0]
+        record = self.source._assemble_page([{'c0': value, 'keycol': 1}], plan)[0]
         ns = mock.Mock(ns_auth_method=AUTH_METHOD_OAUTH2)
         ns.data_source.stream_metadata.return_value = self.metadata
         schema = {'type': 'object', 'properties': {
@@ -385,9 +578,18 @@ class TestDatetimeColumns(unittest.TestCase):
         }}
 
         with Transformer(pre_hook=sync.transform_data_hook(ns, 'Customer')) as transformer:
-            output = transformer.transform(record, schema)
+            return transformer.transform(record, schema)['lastModifiedDate']
 
-        self.assertEqual(output['lastModifiedDate'], '2024-03-05T14:07:09.000000Z')
+    def test_account_local_time_converted_to_utc_like_soap(self):
+        self.assertEqual(self.transform('2025-06-27T12:45:46-07:00'), '2025-06-27T19:45:46.000000Z')
+        self.assertEqual(self.transform('2024-03-05T14:07:09-08:00'), '2024-03-05T22:07:09.000000Z')
+        self.assertEqual(self.transform('2024-03-05T14:07:09+05:30'), '2024-03-05T08:37:09.000000Z')
+
+    def test_utc_offset_unchanged(self):
+        self.assertEqual(self.transform('2024-03-05T14:07:09+00:00'), '2024-03-05T14:07:09.000000Z')
+
+    def test_null_datetime_stays_null(self):
+        self.assertIsNone(self.transform(None))
 
     def test_boolean_t_f_converted_before_transformer(self):
         metadata = {'fields': {'IsInactive': {'kind': 'column', 'expr': 'isinactive'}}}

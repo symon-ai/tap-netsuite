@@ -4,7 +4,6 @@ Each stream is read with one SuiteQL query built from suiteql_streams.json. Reco
 keyed by catalog display name with raw SuiteQL values; sync.py converts them to SOAP's format.
 """
 import os
-import re
 from collections import defaultdict
 
 import requests
@@ -18,19 +17,14 @@ from .suiteql import (
 
 LOGGER = singer.get_logger()
 
-BARE_IDENTIFIER = re.compile(r'^[A-Za-z_][A-Za-z0-9_]*$')
-
 # Keep IN lists below Oracle's 1,000-item limit.
 SUBLIST_BATCH_SIZE = 500
 
 # Rows sampled to discover custom columns; REST omits null fields, so one row is not enough.
 CUSTOM_COLUMN_SAMPLE_SIZE = 200
 
-SUITEQL_DATETIME_FORMAT = 'YYYY-MM-DD HH24:MI:SS'
-
-TRANSACTION_LINE_TABLE = 'transactionline'
-TRANSACTION_LINE_ALIAS = 'tl'
-MAINLINE_ALIAS = 'ml'
+# SuiteQL returns account-local time; the offset lets the Singer Transformer convert to UTC.
+SUITEQL_DATETIME_FORMAT = 'YYYY-MM-DD"T"HH24:MI:SSTZH:TZM'
 
 
 def _load_stream_metadata():
@@ -43,22 +37,21 @@ SUITEQL_STREAM_METADATA = {
     stream: value for stream, value in _RAW_STREAM_METADATA.items() if not stream.startswith('_')
 }
 # [SOAP line field, transactionline column, kind]; kind is column, ref, boolean or signed.
-TRANSACTION_LINE_FIELDS = _RAW_STREAM_METADATA.get('_transactionLineFields', [])
-
-def qualify(expression, alias):
-    """Prefix a bare column with the table alias: 'entityid' -> 'c.entityid'."""
-    return f'{alias}.{expression}' if BARE_IDENTIFIER.match(expression) else expression
+TRANSACTION_LINE_FIELDS = _RAW_STREAM_METADATA['_transactionLineFields']
 
 
-def _select_ref(select, id_key, name_key, column, name_sql=None):
+def _is_line_type(line, line_type):
+    if line_type is None:
+        return True
+    has_item = (line.get('item') or {}).get('id') is not None
+    return has_item if line_type == 'item' else not has_item
+
+
+def _select_ref(select, id_key, name_key, column):
     """Select a reference's ID and display name; return a reader for the {'id', 'name'} pair."""
     select[id_key] = column
-    select[name_key] = name_sql or f'BUILTIN.DF({column})'
+    select[name_key] = f'BUILTIN.DF({column})'
     return lambda row: {'id': row.get(id_key), 'name': row.get(name_key)}
-
-
-def _left_join(table, join_alias, on):
-    return f'LEFT JOIN {table} {join_alias} ON {on}'
 
 
 class SuiteQLDataSource:
@@ -140,14 +133,13 @@ class SuiteQLDataSource:
     def _build_plan(self, stream, metadata, display_names, start_date):
         """Build the stream's SuiteQL query and a reader for each catalog field.
 
-        Example for Invoice selecting Status, Account and Department:
+        Example for Invoice selecting Status, Account and TranId:
 
             SELECT BUILTIN.DF(t.status) AS c0,
                    t.account AS c1, BUILTIN.DF(t.account) AS n1,
-                   ml.department AS c2, BUILTIN.DF(ml.department) AS n2,
+                   t.tranid AS c2,
                    t.id AS keycol
             FROM transaction t
-            LEFT JOIN transactionline ml ON ml.transaction = t.id AND ml.mainline = 'T'
             WHERE (t.recordtype = 'invoice')
             ORDER BY t.id ASC
         """
@@ -158,9 +150,9 @@ class SuiteQLDataSource:
         }
 
         select = {}
-        joins = []
         readers = {}
         lines = {}
+        mainline = {}
         unsupported = []
 
         for index, display_name in enumerate(display_names):
@@ -171,11 +163,17 @@ class SuiteQLDataSource:
 
             if expression['kind'] == 'transactionLines':
                 # Fetched per page by a second query; see _fetch_lines.
-                lines[display_name] = expression.get('wrapper', 'line')
+                # lineType splits one transaction's lines across lists: 'item' lines have an
+                # item, 'expense' lines (purchase order expenses) don't. Unset keeps every line.
+                lines[display_name] = expression.get('lineType')
+                continue
+            if expression['kind'] == 'mainline':
+                # Header department/class, read from the main-line row the line query returns.
+                mainline[display_name] = expression['field']
                 continue
 
             reader = self._plan_field(
-                index, expression, field_types.get(display_name), metadata, select, joins
+                index, expression, field_types.get(display_name), metadata, select
             )
             if reader is None:
                 unsupported.append(display_name)
@@ -188,14 +186,12 @@ class SuiteQLDataSource:
 
         where = list(metadata.get('where', []))
         if metadata.get('replication') and start_date:
-            predicate = incremental_predicate(qualify(metadata['replication'], alias), start_date)
-            if predicate:
-                where.append(predicate)
+            where.append(incremental_predicate(f'{alias}.{metadata["replication"]}', start_date))
 
         query = SuiteQLQuery(
             select=select,
-            from_clause=' '.join([f'{metadata["table"]} {alias}'] + joins),
-            key_column=qualify(metadata['keyColumn'], alias),
+            from_clause=f'{metadata["table"]} {alias}',
+            key_column=f'{alias}.{metadata["keyColumn"]}',
             where=where
         )
 
@@ -203,11 +199,12 @@ class SuiteQLDataSource:
             'query': query,
             'readers': readers,
             'lines': lines,
+            'mainline': mainline,
             'unsupported': unsupported
         }
 
-    def _plan_field(self, index, expression, field_type, metadata, select, joins):
-        """Add one field's SQL to select/joins and return a function that reads it from a row.
+    def _plan_field(self, index, expression, field_type, metadata, select):
+        """Add one field's SQL to select and return a function that reads it from a row.
 
         Output aliases use the field's position, so field 3 is read from c3 (and n3 for
         a reference's display name). Returns None for kinds with no SuiteQL mapping.
@@ -220,7 +217,7 @@ class SuiteQLDataSource:
         if kind == 'column':
             # A column on the main table, optionally as display text or fixed-format datetime text:
             #   t.tranid AS c0 | BUILTIN.DF(t.status) AS c0 | TO_CHAR(t.createddate, ...) AS c0
-            sql = qualify(expression['expr'], alias)
+            sql = f'{alias}.{expression["expr"]}'
             if expression.get('display'):
                 sql = f'BUILTIN.DF({sql})'
             if field_type == 'datetime':
@@ -228,38 +225,17 @@ class SuiteQLDataSource:
             select[value_key] = sql
             return lambda row: row.get(value_key)
 
-        if kind in ('ref', 'mainlineRef'):
+        if kind == 'ref':
             # A reference, read as its ID plus NetSuite's display name:
             #   t.entity AS c3, BUILTIN.DF(t.entity) AS n3
-            # Header department/class/location live on the transaction's main line instead:
-            #   ml.class AS c3, BUILTIN.DF(ml.class) AS n3
-            #   ... LEFT JOIN transactionline ml ON ml.transaction = t.id AND ml.mainline = 'T'
-            # With "table", the name comes from that table rather than BUILTIN.DF:
-            #   i.currency AS c3, r3.name AS n3 ... LEFT JOIN currency r3 ON r3.id = i.currency
-            if kind == 'mainlineRef':
-                column = f'{MAINLINE_ALIAS}.{expression["column"]}'
-                mainline_join = _left_join(
-                    TRANSACTION_LINE_TABLE, MAINLINE_ALIAS,
-                    f"{MAINLINE_ALIAS}.transaction = {alias}.id AND {MAINLINE_ALIAS}.mainline = 'T'"
-                )
-                if mainline_join not in joins:
-                    joins.append(mainline_join)
-            else:
-                column = f'{alias}.{expression["column"]}'
-
-            name_sql = None
-            if 'table' in expression:
-                join_alias = f'r{index}'
-                joins.append(_left_join(expression['table'], join_alias, f'{join_alias}.id = {column}'))
-                name_sql = f'{join_alias}.{expression["nameColumn"]}'
-            return _select_ref(select, value_key, name_key, column, name_sql)
+            return _select_ref(select, value_key, name_key, f'{alias}.{expression["column"]}')
 
         if kind == 'customFields':
             # Account-specific columns with a prefix, found up front and selected one by one:
             #   t.custbody_region AS f5x0, t.custbody_tier AS f5x1
             columns = self._custom_columns(
                 metadata['table'], expression['prefix'], alias, metadata.get('where', []),
-                metadata.get('recordTypes') or metadata.get('recordType')
+                metadata.get('recordTypes', [])
             )
             keys = {}
             for offset, column in enumerate(columns):
@@ -276,37 +252,53 @@ class SuiteQLDataSource:
     def _assemble_page(self, rows, plan):
         """Turn one page of SuiteQL rows into records keyed by display name, in a single pass."""
         key_alias = plan['query'].key_alias
-        lines_by_key = {}
-        if plan['lines']:
-            lines_by_key = self._fetch_lines([row.get(key_alias) for row in rows])
+        lines_by_key, main_by_key = {}, {}
+        if plan['lines'] or plan['mainline']:
+            lines_by_key, main_by_key = self._fetch_lines(
+                [row.get(key_alias) for row in rows], include_mainline=bool(plan['mainline']),
+                include_items=bool(plan['lines']))
 
         records = []
         for row in rows:
             record = {name: read(row) for name, read in plan['readers'].items()}
             # str() because the key may be an int in one query and a str in the other.
-            lines = lines_by_key.get(str(row.get(key_alias)), [])
-            for display_name in plan['lines']:
-                record[display_name] = lines
+            key = str(row.get(key_alias))
+            lines = lines_by_key.get(key, [])
+            for display_name, line_type in plan['lines'].items():
+                record[display_name] = [line for line in lines if _is_line_type(line, line_type)]
+            main_line = main_by_key.get(key, {})
+            for display_name, field in plan['mainline'].items():
+                record[display_name] = main_line.get(field)
             records.append(record)
         return records
 
-    def _fetch_lines(self, keys):
-        """Return {transaction key: [line keyed by SOAP line field]} for a page of transactions.
+    def _fetch_lines(self, keys, include_mainline=False, include_items=True):
+        """Return ({key: [item lines]}, {key: main line}) for a page of transactions, keyed by SOAP line field.
 
-            SELECT tl.transaction AS parenttxn, tl.item AS l0, BUILTIN.DF(tl.item) AS ln0, ...
+            SELECT tl.transaction AS parenttxn, tl.mainline AS ismainline,
+                   tl.item AS l0, BUILTIN.DF(tl.item) AS ln0, ...
             FROM transactionline tl
-            WHERE (tl.transaction IN (101, 102, 103))
+            WHERE (tl.transaction IN (101, 102, 103)) AND (tl.taxline = 'F') AND (tl.mainline = 'F')
             ORDER BY tl.transaction ASC, tl.id ASC
 
+        SOAP's item lists hold neither the main line (the header) nor tax lines. The main
+        line is only fetched, and returned separately, when header department/class is selected;
+        without include_items, only the main line is fetched.
         Line IDs repeat across transactions, so pagination uses (transaction, id).
         """
         lines_by_key = defaultdict(list)
+        main_by_key = {}
         keys = [key for key in keys if key is not None]
-        if not keys or not TRANSACTION_LINE_FIELDS:
-            return lines_by_key
+        if not keys:
+            return lines_by_key, main_by_key
 
-        tl = TRANSACTION_LINE_ALIAS
-        select = {'parenttxn': f'{tl}.transaction'}
+        tl = 'tl'
+        select = {'parenttxn': f'{tl}.transaction', 'ismainline': f'{tl}.mainline'}
+        line_filters = [f"{tl}.taxline = 'F'"]
+        if not include_mainline:
+            line_filters.append(f"{tl}.mainline = 'F'")
+        elif not include_items:
+            line_filters.append(f"{tl}.mainline = 'T'")
         readers = {}
         for index, (soap_name, column, kind) in enumerate(TRANSACTION_LINE_FIELDS):
             key = f'l{index}'
@@ -320,30 +312,29 @@ class SuiteQLDataSource:
             batch = keys[start:start + SUBLIST_BATCH_SIZE]
             query = SuiteQLQuery(
                 select=select,
-                from_clause=f'{TRANSACTION_LINE_TABLE} {tl}',
+                from_clause=f'transactionline {tl}',
                 key_column=f'{tl}.transaction',
                 tiebreak_column=f'{tl}.id',
-                where=[f'{tl}.transaction IN ({", ".join(sql_literal(key) for key in batch)})']
+                where=[f'{tl}.transaction IN ({", ".join(sql_literal(key) for key in batch)})'] + line_filters
             )
             for page in self.client.iter_pages(query):
                 for row in page:
                     line = {name: read(row) for name, read in readers.items()}
-                    lines_by_key[str(row.get('parenttxn'))].append(line)
-        return lines_by_key
+                    if row.get('ismainline') == 'T':
+                        main_by_key[str(row.get('parenttxn'))] = line
+                    else:
+                        lines_by_key[str(row.get('parenttxn'))].append(line)
+        return lines_by_key, main_by_key
 
     # ---------------------------------------------------------------- custom fields
 
-    def _custom_columns(self, table, prefix, alias, where, record_types=None):
+    def _custom_columns(self, table, prefix, alias, where, record_types=()):
         """Find account-specific custom columns (e.g. custbody_*), cached per table.
 
         Two sources, merged: columns seen in a sample of rows, plus columns the REST record
-        metadata defines (catches fields that are null in every sampled row). record_types
-        is one REST record type or a list; the item table spans several.
+        metadata defines for each record type (catches fields that are null in every sampled row).
         """
-        if isinstance(record_types, str):
-            record_types = [record_types]
-        record_types = tuple(record_types or ())
-        cache_key = (table, prefix, tuple(where), record_types)
+        cache_key = (table, prefix, tuple(where), tuple(record_types))
         if cache_key in self._custom_columns_by_table:
             return self._custom_columns_by_table[cache_key]
 
