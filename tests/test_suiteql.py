@@ -6,7 +6,7 @@ from singer import Transformer
 
 from tap_netsuite import sync
 from tap_netsuite.netsuite import AUTH_METHOD_OAUTH2, NS_OBJECT_DEFINITIONS, suiteql_datasource
-from tap_netsuite.netsuite.exceptions import SymonException, TapNetSuiteQuotaExceededException
+from tap_netsuite.netsuite.exceptions import SymonException
 from tap_netsuite.netsuite.suiteql import SuiteQLClient, SuiteQLQuery, incremental_predicate
 from tap_netsuite.netsuite.suiteql_datasource import (
     TRANSACTION_LINE_FIELDS,
@@ -102,10 +102,14 @@ class TestSuiteQLClientRequests(unittest.TestCase):
         self.assertEqual(self.session.post.call_count, 1)
 
     def test_rate_limit_not_retried(self):
-        self.session.post.side_effect = [response(429)]
-        with self.assertRaises(TapNetSuiteQuotaExceededException):
+        self.session.post.side_effect = [response(429, {'o:errorDetails': [
+            {'detail': 'Concurrent request limit exceeded. Request blocked.'}]})]
+        with self.assertRaises(SymonException) as raised:
             self.client.execute('SELECT 1')
         self.assertEqual(self.session.post.call_count, 1)
+        self.assertEqual(raised.exception.code, 'netSuite.NetSuiteConcurrencyLimitExceeded')
+        self.assertIn('Integration Governance', str(raised.exception))
+        self.assertIn('Concurrent request limit exceeded', str(raised.exception))
 
     def test_timeout_not_retried(self):
         self.session.post.side_effect = [requests.exceptions.Timeout()]
@@ -127,6 +131,39 @@ class TestSuiteQLClientRequests(unittest.TestCase):
         self.assertEqual(pages, [page_one, page_two])
         second_sql = self.session.post.call_args_list[1].kwargs['json']['q']
         self.assertIn('(a > 2 OR (a = 2 AND b > 1))', second_sql)
+
+
+@mock.patch('tap_netsuite.netsuite.suiteql.time')
+class TestRequestSpacing(unittest.TestCase):
+    def setUp(self):
+        self.session = mock.Mock()
+        self.session.post.return_value = response(200, {'items': []})
+        self.session.get.return_value = response(200, {'properties': {}})
+        self.client = SuiteQLClient('123', FakeTokenManager(), session=self.session)
+
+    def test_first_request_sent_immediately(self, fake_time):
+        fake_time.monotonic.return_value = 100.0
+        self.client.execute('SELECT 1')
+        fake_time.sleep.assert_not_called()
+
+    def test_back_to_back_requests_wait_one_second(self, fake_time):
+        fake_time.monotonic.side_effect = [100.0, 100.25, 101.0]
+        self.client.execute('SELECT 1')
+        self.client.execute('SELECT 2')
+        fake_time.sleep.assert_called_once_with(0.75)
+
+    def test_no_wait_when_a_second_has_already_passed(self, fake_time):
+        fake_time.monotonic.side_effect = [100.0, 102.0, 102.0]
+        self.client.execute('SELECT 1')
+        self.client.execute('SELECT 2')
+        fake_time.sleep.assert_not_called()
+
+    def test_metadata_and_token_retry_requests_are_spaced(self, fake_time):
+        fake_time.monotonic.return_value = 100.0
+        self.session.post.side_effect = [response(401), response(200, {'items': []})]
+        self.client.record_field_names('invoice')
+        self.client.execute('SELECT 1')
+        self.assertEqual(fake_time.sleep.call_count, 2)
 
 
 class TestTransactionLines(unittest.TestCase):

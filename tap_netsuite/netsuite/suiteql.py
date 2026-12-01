@@ -1,11 +1,12 @@
 """Run SuiteQL queries over NetSuite's REST API, one page at a time."""
 import re
+import time
 
 import requests
 import singer
 import singer.utils as singer_utils
 
-from .exceptions import SymonException, TapNetSuiteQuotaExceededException
+from .exceptions import SymonException
 from .oauth import service_base_url
 
 LOGGER = singer.get_logger()
@@ -18,6 +19,10 @@ MAX_PAGE_SIZE = 1000
 
 # Slightly above NetSuite's 300-second server limit so its error response arrives first.
 REQUEST_TIMEOUT_SECONDS = 330
+
+# NetSuite caps concurrent requests per account (shared with every other integration),
+# so requests are spaced out rather than sent back to back.
+REQUEST_INTERVAL_SECONDS = 1
 
 
 def sql_literal(value):
@@ -115,6 +120,7 @@ class SuiteQLClient:
         self.token_manager = token_manager
         self.session = session or requests.Session()
         self.page_size = min(page_size, MAX_PAGE_SIZE)
+        self._last_request_at = None
 
     @property
     def query_url(self):
@@ -149,6 +155,7 @@ class SuiteQLClient:
 
     def record_field_names(self, record_type):
         """Every field NetSuite defines for a REST record type, including custom fields."""
+        self._wait_for_turn()
         response = self.session.get(
             f'{service_base_url(self.account_id)}{METADATA_CATALOG_PATH}/{record_type}',
             # JSON Schema lists each field under "properties", whether or not any row has a value.
@@ -180,7 +187,16 @@ class SuiteQLClient:
             return response.json().get('items') or []
         raise self._query_error(response, sql)
 
+    def _wait_for_turn(self):
+        """Sleep until REQUEST_INTERVAL_SECONDS have passed since the previous request."""
+        if self._last_request_at is not None:
+            remaining = REQUEST_INTERVAL_SECONDS - (time.monotonic() - self._last_request_at)
+            if remaining > 0:
+                time.sleep(remaining)
+        self._last_request_at = time.monotonic()
+
     def _send(self, sql, limit):
+        self._wait_for_turn()
         try:
             return self.session.post(
                 self.query_url,
@@ -226,8 +242,12 @@ class SuiteQLClient:
                 'netSuite.NetSuiteInsufficientPermissions'
             )
         if status == 429:
-            return TapNetSuiteQuotaExceededException(
-                f'NetSuite rejected the request for exceeding its concurrency limits: {detail}'
+            return SymonException(
+                'NetSuite rejected the request because too many requests are running on this '
+                'account at once. Wait for other imports or integrations using this NetSuite '
+                'account to finish and try again, or raise the limit under Setup > Integration > '
+                f'Integration Management > Integration Governance.{reported}',
+                'netSuite.NetSuiteConcurrencyLimitExceeded'
             )
         if status == 400:
             # Usually a selected field the role can't read, or one the account doesn't have.
