@@ -333,8 +333,9 @@ class SuiteQLDataSource:
     def _custom_columns(self, table, prefix, alias, where, record_types=()):
         """Find account-specific custom columns (e.g. custbody_*), cached per table.
 
-        Uses REST record metadata when the stream lists recordTypes. Falls back to sampling
-        rows only when there are no record types or every metadata request failed.
+        Uses REST record metadata when the stream lists recordTypes. Samples rows when there
+        are no record types, every metadata request failed, or any metadata request failed
+        (for example a missing item type on the Items stream).
         """
         record_types = tuple(record_types or ())
         cache_key = (table, prefix, tuple(where), record_types)
@@ -342,21 +343,21 @@ class SuiteQLDataSource:
             return self._custom_columns_by_table[cache_key]
 
         columns = set()
-        metadata_read = False
+        metadata_failures = 0
         for record_type in record_types:
             try:
                 field_names = self.client.record_field_names(record_type)
             except (SymonException, requests.RequestException, ValueError) as e:
                 LOGGER.warning('Could not read %s metadata for custom fields: %s', record_type, e)
+                metadata_failures += 1
                 continue
-            metadata_read = True
             columns |= {name.lower() for name in field_names if name.lower().startswith(prefix)}
 
-        if not metadata_read:
+        if not record_types or metadata_failures:
             try:
                 rows = self.client.execute(f'SELECT * FROM {table} {alias}{where_clause(where)}',
                                            limit=CUSTOM_COLUMN_SAMPLE_SIZE)
-                columns = {key for row in rows or [] for key in row if key.startswith(prefix)}
+                columns |= {key for row in rows or [] for key in row if key.startswith(prefix)}
             except SymonException as e:
                 LOGGER.warning('Could not sample %s for custom fields: %s', table, e)
 
