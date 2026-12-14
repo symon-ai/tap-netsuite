@@ -237,7 +237,7 @@ class SuiteQLDataSource:
             #   t.custbody_region AS f5x0, t.custbody_tier AS f5x1
             columns = self._custom_columns(
                 metadata['table'], expression['prefix'], alias, metadata.get('where', []),
-                metadata.get('recordTypes', [])
+                metadata.get('recordTypes') or []
             )
             keys = {}
             for offset, column in enumerate(columns):
@@ -333,28 +333,32 @@ class SuiteQLDataSource:
     def _custom_columns(self, table, prefix, alias, where, record_types=()):
         """Find account-specific custom columns (e.g. custbody_*), cached per table.
 
-        Two sources, merged: columns seen in a sample of rows, plus columns the REST record
-        metadata defines for each record type (catches fields that are null in every sampled row).
+        Uses REST record metadata when the stream lists recordTypes. Falls back to sampling
+        rows only when there are no record types or every metadata request failed.
         """
-        cache_key = (table, prefix, tuple(where), tuple(record_types))
+        record_types = tuple(record_types or ())
+        cache_key = (table, prefix, tuple(where), record_types)
         if cache_key in self._custom_columns_by_table:
             return self._custom_columns_by_table[cache_key]
 
         columns = set()
-        try:
-            rows = self.client.execute(f'SELECT * FROM {table} {alias}{where_clause(where)}',
-                                       limit=CUSTOM_COLUMN_SAMPLE_SIZE)
-            columns = {key for row in rows or [] for key in row if key.startswith(prefix)}
-        except SymonException as e:
-            LOGGER.warning('Could not sample %s for custom fields: %s', table, e)
-
+        metadata_read = False
         for record_type in record_types:
             try:
                 field_names = self.client.record_field_names(record_type)
             except (SymonException, requests.RequestException, ValueError) as e:
                 LOGGER.warning('Could not read %s metadata for custom fields: %s', record_type, e)
                 continue
+            metadata_read = True
             columns |= {name.lower() for name in field_names if name.lower().startswith(prefix)}
+
+        if not metadata_read:
+            try:
+                rows = self.client.execute(f'SELECT * FROM {table} {alias}{where_clause(where)}',
+                                           limit=CUSTOM_COLUMN_SAMPLE_SIZE)
+                columns = {key for row in rows or [] for key in row if key.startswith(prefix)}
+            except SymonException as e:
+                LOGGER.warning('Could not sample %s for custom fields: %s', table, e)
 
         columns = sorted(columns)
         self._custom_columns_by_table[cache_key] = columns
