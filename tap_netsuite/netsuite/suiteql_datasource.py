@@ -1,7 +1,7 @@
 """REST/SuiteQL data source for OAuth 2.0 connections.
 
 Each stream is read with one SuiteQL query built from suiteql_streams.json. Records are
-keyed by catalog display name with raw SuiteQL values; sync.py converts them to SOAP's format.
+keyed by catalog display name with SuiteQL values.
 """
 import os
 from collections import defaultdict
@@ -330,36 +330,58 @@ class SuiteQLDataSource:
 
     # ---------------------------------------------------------------- custom fields
 
+    def _sample_custom_column_keys(self, table, prefix, alias, where):
+        try:
+            rows = self.client.execute(
+                f'SELECT * FROM {table} {alias}{where_clause(where)}',
+                limit=CUSTOM_COLUMN_SAMPLE_SIZE
+            )
+        except SymonException as e:
+            LOGGER.warning('Could not sample %s for custom fields: %s', table, e)
+            return set()
+        return {key for row in rows or [] for key in row if key.startswith(prefix)}
+
+    def _custom_columns_selectable(self, table, alias, where, column_names):
+        """Return True when SuiteQL can read these columns from the table (one-row probe)."""
+        if not column_names:
+            return True
+        select = ', '.join(f'{alias}.{column}' for column in sorted(column_names))
+        try:
+            self.client.execute(
+                f'SELECT {select} FROM {table} {alias}{where_clause(where)}',
+                limit=1
+            )
+            return True
+        except SymonException as e:
+            LOGGER.warning('Custom fields from metadata are not selectable on %s: %s', table, e)
+            return False
+
     def _custom_columns(self, table, prefix, alias, where, record_types=()):
         """Find account-specific custom columns (e.g. custbody_*), cached per table.
 
-        Uses REST record metadata when the stream lists recordTypes. Samples rows when there
-        are no record types, every metadata request failed, or any metadata request failed
-        (for example a missing item type on the Items stream).
+        Starts from REST record metadata when recordTypes are set, always merges in a row
+        sample, then probes any metadata-only names before adding them to the stream query.
         """
         record_types = tuple(record_types or ())
         cache_key = (table, prefix, tuple(where), record_types)
         if cache_key in self._custom_columns_by_table:
             return self._custom_columns_by_table[cache_key]
 
-        columns = set()
-        metadata_failures = 0
+        metadata_columns = set()
         for record_type in record_types:
             try:
                 field_names = self.client.record_field_names(record_type)
             except (SymonException, requests.RequestException, ValueError) as e:
                 LOGGER.warning('Could not read %s metadata for custom fields: %s', record_type, e)
-                metadata_failures += 1
                 continue
-            columns |= {name.lower() for name in field_names if name.lower().startswith(prefix)}
+            metadata_columns |= {name.lower() for name in field_names if name.lower().startswith(prefix)}
 
-        if not record_types or metadata_failures:
-            try:
-                rows = self.client.execute(f'SELECT * FROM {table} {alias}{where_clause(where)}',
-                                           limit=CUSTOM_COLUMN_SAMPLE_SIZE)
-                columns |= {key for row in rows or [] for key in row if key.startswith(prefix)}
-            except SymonException as e:
-                LOGGER.warning('Could not sample %s for custom fields: %s', table, e)
+        sample_columns = self._sample_custom_column_keys(table, prefix, alias, where)
+        columns = metadata_columns | sample_columns
+
+        unverified = metadata_columns - sample_columns
+        if unverified and not self._custom_columns_selectable(table, alias, where, unverified):
+            columns -= unverified
 
         columns = sorted(columns)
         self._custom_columns_by_table[cache_key] = columns

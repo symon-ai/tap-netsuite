@@ -9,7 +9,6 @@
     "keyColumn: key used for pagination.",
     "replication: incremental replication column.",
     "where: static filters.",
-    "lineSign: -1 where SuiteQL stores line amounts negated (sales transactions).",
     "fields: how to read each catalog field in SuiteQL, keyed by displayName (kind: column, ref, mainline, customFields, transactionLines, unsupported).",
     "_transactionLineFields: [SOAP line field, transactionline column, kind] for item lists."
   ],
@@ -163,8 +162,7 @@
       },
       "AccountType": {
         "kind": "column",
-        "expr": "accttype",
-        "valueMap": "accountType"
+        "expr": "accttype"
       },
       "Name": {
         "kind": "column",
@@ -372,7 +370,6 @@
     "where": [
       "t.recordtype = 'invoice'"
     ],
-    "lineSign": -1,
     "fields": {
       "Id": {
         "kind": "column",
@@ -449,8 +446,7 @@
         "expr": "discounttotal"
       },
       "ItemList": {
-        "kind": "transactionLines",
-        "wrapper": "item"
+        "kind": "transactionLines"
       },
       "SubTotal": {
         "kind": "column",
@@ -459,8 +455,7 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "display": true,
-        "stripPrefix": true
+        "display": true
       },
       "TranDate": {
         "kind": "column",
@@ -521,8 +516,7 @@
       },
       "Cleared": {
         "kind": "column",
-        "expr": "cleared",
-        "valueMap": "booleanString"
+        "expr": "cleared"
       },
       "ClearedDate": {
         "kind": "column",
@@ -575,8 +569,7 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "display": true,
-        "stripPrefix": true
+        "display": true
       },
       "Total": {
         "kind": "column",
@@ -659,8 +652,7 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "display": true,
-        "stripPrefix": true
+        "display": true
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -735,8 +727,7 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "display": true,
-        "stripPrefix": true
+        "display": true
       },
       "CustomFieldList": {
         "kind": "customFields",
@@ -777,8 +768,7 @@
         "field": "department"
       },
       "InventoryList": {
-        "kind": "transactionLines",
-        "wrapper": "inventory"
+        "kind": "transactionLines"
       },
       "LastModDate": {
         "kind": "column",
@@ -835,8 +825,8 @@
         "column": "account"
       },
       "AdjLocationRef": {
-        "kind": "ref",
-        "column": "location"
+        "kind": "unsupported",
+        "reason": "SOAP adjLocation; SuiteQL exposes only transaction.location (see LocationRef)"
       },
       "ClassRef": {
         "kind": "mainline",
@@ -908,7 +898,6 @@
     "where": [
       "t.recordtype = 'salesorder'"
     ],
-    "lineSign": -1,
     "fields": {
       "Id": {
         "kind": "column",
@@ -1183,8 +1172,7 @@
         "expr": "istaxable"
       },
       "ItemList": {
-        "kind": "transactionLines",
-        "wrapper": "item"
+        "kind": "transactionLines"
       },
       "Job": {
         "kind": "ref",
@@ -1450,8 +1438,7 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "display": true,
-        "stripPrefix": true
+        "display": true
       },
       "Subsidiary": {
         "kind": "ref",
@@ -1704,8 +1691,7 @@
       },
       "ExcludeCommission": {
         "kind": "column",
-        "expr": "excludecommission",
-        "valueMap": "booleanString"
+        "expr": "excludecommission"
       },
       "ExternalId": {
         "kind": "column",
@@ -1749,17 +1735,14 @@
       },
       "IsMultiShipTo": {
         "kind": "column",
-        "expr": "ismultishipto",
-        "valueMap": "booleanString"
+        "expr": "ismultishipto"
       },
       "IsTaxable": {
         "kind": "column",
-        "expr": "istaxable",
-        "valueMap": "booleanString"
+        "expr": "istaxable"
       },
       "ItemList": {
-        "kind": "transactionLines",
-        "wrapper": "item"
+        "kind": "transactionLines"
       },
       "Job": {
         "kind": "ref",
@@ -1877,8 +1860,7 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "display": true,
-        "stripPrefix": true
+        "display": true
       },
       "SubTotal": {
         "kind": "column",
@@ -1934,18 +1916,15 @@
       },
       "ToBeEmailed": {
         "kind": "column",
-        "expr": "tobeemailed",
-        "valueMap": "booleanString"
+        "expr": "tobeemailed"
       },
       "ToBeFaxed": {
         "kind": "column",
-        "expr": "tobefaxed",
-        "valueMap": "booleanString"
+        "expr": "tobefaxed"
       },
       "ToBePrinted": {
         "kind": "column",
-        "expr": "tobeprinted",
-        "valueMap": "booleanString"
+        "expr": "tobeprinted"
       },
       "Total": {
         "kind": "column",
@@ -2075,7 +2054,6 @@
       },
       "ExpenseList": {
         "kind": "transactionLines",
-        "wrapper": "expense",
         "lineType": "expense"
       },
       "ExternalId": {
@@ -2104,7 +2082,6 @@
       },
       "ItemList": {
         "kind": "transactionLines",
-        "wrapper": "item",
         "lineType": "item"
       },
       "LastModifiedDate": {
@@ -2182,8 +2159,7 @@
       "Status": {
         "kind": "column",
         "expr": "status",
-        "display": true,
-        "stripPrefix": true
+        "display": true
       },
       "SubTotal": {
         "kind": "column",
@@ -3177,13 +3153,11 @@
       },
       "UseBins": {
         "kind": "column",
-        "expr": "usebins",
-        "valueMap": "booleanString"
+        "expr": "usebins"
       },
       "UseMarginalRates": {
         "kind": "column",
-        "expr": "usemarginalrates",
-        "valueMap": "booleanString"
+        "expr": "usemarginalrates"
       },
       "Vendor": {
         "kind": "ref",

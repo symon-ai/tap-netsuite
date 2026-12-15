@@ -45,16 +45,20 @@ def token_error(response):
     error = body.get('error', '')
     description = body.get('error_description', '')
     LOGGER.error('NetSuite token request failed (%s): %s %s', response.status_code, error, description)
+    reported = f' NetSuite reported: {description}' if description else ''
 
     if error == 'invalid_client':
         return SymonException(
-            'NetSuite rejected the OAuth client configuration. Check the integration record and try again.',
+            'The NetSuite client ID or client secret does not match the integration record. '
+            'Update the credentials in NetSuite and on this connection, then try again.' + reported,
             'netSuite.NetSuiteInvalidOAuthClient'
         )
 
     if error == 'invalid_grant':
         return SymonException(
-            'NetSuite rejected the authentication request. Please reconnect and try again.',
+            "This connection's NetSuite authorization is no longer valid (for example the refresh "
+            'token expired, was revoked, or was replaced). Reconnect the NetSuite connection and '
+            'try again.' + reported,
             'netSuite.NetSuiteInvalidOAuthGrant'
         )
 
@@ -150,6 +154,10 @@ class NetSuiteOAuthAuthorizationCodeTokenManager:
                 'NetSuite did not return an access token while refreshing.',
                 'netSuite.NetSuiteOAuthFailed'
             )
+
+        rotated = body.get('refresh_token')
+        if rotated:
+            self.refresh_token = rotated
 
         expires_in = body.get('expires_in', DEFAULT_TOKEN_TTL_SECONDS)
         try:
