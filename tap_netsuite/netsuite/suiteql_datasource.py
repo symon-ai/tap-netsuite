@@ -12,7 +12,12 @@ import singer
 from .exceptions import SymonException
 from .oauth import NetSuiteOAuthAuthorizationCodeTokenManager, resolve_account_id
 from .suiteql import (
-    MAX_PAGE_SIZE, SuiteQLClient, SuiteQLQuery, incremental_predicate, sql_literal, where_clause
+    MAX_PAGE_SIZE,
+    SuiteQLClient,
+    SuiteQLQuery,
+    incremental_predicate,
+    sql_literal,
+    where_clause,
 )
 
 LOGGER = singer.get_logger()
@@ -65,7 +70,8 @@ class SuiteQLDataSource:
                  client_secret=None,
                  refresh_token=None,
                  is_sandbox=False,
-                 page_size=MAX_PAGE_SIZE):
+                 page_size=MAX_PAGE_SIZE,
+                 on_oauth_tokens_refreshed=None):
         self.object_definitions = object_definitions
         self.account_id = resolve_account_id(account, is_sandbox)
         self.client_id = client_id
@@ -73,6 +79,7 @@ class SuiteQLDataSource:
         self.client_secret = client_secret
         self.refresh_token = refresh_token
         self.page_size = page_size
+        self.on_oauth_tokens_refreshed = on_oauth_tokens_refreshed
 
         self.token_manager = None
         self.client = None
@@ -95,12 +102,19 @@ class SuiteQLDataSource:
                 'netSuite.NetSuiteMissingOAuthConfig'
             )
 
+        def tokens_refreshed(access_token, refresh_token):
+            self.access_token = access_token
+            self.refresh_token = refresh_token
+            if self.on_oauth_tokens_refreshed:
+                self.on_oauth_tokens_refreshed(access_token, refresh_token)
+
         self.token_manager = NetSuiteOAuthAuthorizationCodeTokenManager(
             account_id=self.account_id,
             client_id=self.client_id,
             client_secret=self.client_secret,
             refresh_token=self.refresh_token,
-            access_token=self.access_token
+            access_token=self.access_token,
+            on_tokens_refreshed=tokens_refreshed
         )
         self.client = SuiteQLClient(
             account_id=self.account_id,
@@ -235,17 +249,23 @@ class SuiteQLDataSource:
         if kind == 'customFields':
             # Account-specific columns with a prefix, found up front and selected one by one:
             #   t.custbody_region AS f5x0, t.custbody_tier AS f5x1
-            columns = self._custom_columns(
+            _, select_columns, null_columns = self._custom_column_plan(
                 metadata['table'], expression['prefix'], alias, metadata.get('where', []),
                 metadata.get('recordTypes') or []
             )
             keys = {}
-            for offset, column in enumerate(columns):
+            for offset, column in enumerate(select_columns):
                 keys[column] = f'f{index}x{offset}'
                 select[keys[column]] = f'{alias}.{column}'
 
-            return lambda row: {column: row.get(key) for column, key in keys.items()
-                                if row.get(key) is not None}
+            def read_custom_fields(row):
+                values = {column: row.get(key) for column, key in keys.items()
+                          if row.get(key) is not None}
+                for column in null_columns:
+                    values.setdefault(column, None)
+                return values or None
+
+            return read_custom_fields
 
         return None
 
@@ -341,27 +361,8 @@ class SuiteQLDataSource:
             return set()
         return {key for row in rows or [] for key in row if key.startswith(prefix)}
 
-    def _custom_columns_selectable(self, table, alias, where, column_names):
-        """Return True when SuiteQL can read these columns from the table (one-row probe)."""
-        if not column_names:
-            return True
-        select = ', '.join(f'{alias}.{column}' for column in sorted(column_names))
-        try:
-            self.client.execute(
-                f'SELECT {select} FROM {table} {alias}{where_clause(where)}',
-                limit=1
-            )
-            return True
-        except SymonException as e:
-            LOGGER.warning('Custom fields from metadata are not selectable on %s: %s', table, e)
-            return False
-
-    def _custom_columns(self, table, prefix, alias, where, record_types=()):
-        """Find account-specific custom columns (e.g. custbody_*), cached per table.
-
-        Starts from REST record metadata when recordTypes are set, always merges in a row
-        sample, then probes any metadata-only names before adding them to the stream query.
-        """
+    def _custom_column_plan(self, table, prefix, alias, where, record_types=()):
+        """Discover custom columns: sample for SELECT, metadata-only names emitted as null."""
         record_types = tuple(record_types or ())
         cache_key = (table, prefix, tuple(where), record_types)
         if cache_key in self._custom_columns_by_table:
@@ -377,12 +378,15 @@ class SuiteQLDataSource:
             metadata_columns |= {name.lower() for name in field_names if name.lower().startswith(prefix)}
 
         sample_columns = self._sample_custom_column_keys(table, prefix, alias, where)
-        columns = metadata_columns | sample_columns
-
         unverified = metadata_columns - sample_columns
-        if unverified and not self._custom_columns_selectable(table, alias, where, unverified):
-            columns -= unverified
+        plan = (
+            sorted(metadata_columns | sample_columns),
+            sorted(sample_columns),
+            sorted(unverified),
+        )
+        self._custom_columns_by_table[cache_key] = plan
+        return plan
 
-        columns = sorted(columns)
-        self._custom_columns_by_table[cache_key] = columns
-        return columns
+    def _custom_columns(self, table, prefix, alias, where, record_types=()):
+        """All known custom column names for this table (metadata union sample)."""
+        return self._custom_column_plan(table, prefix, alias, where, record_types)[0]

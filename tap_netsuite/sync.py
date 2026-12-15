@@ -13,22 +13,12 @@ import types
 
 LOGGER = singer.get_logger()
 
-# SuiteQL booleans are 'T'/'F'; the Transformer would treat 'F' as true.
-
-
-def suiteql_boolean(value):
-    if isinstance(value, str) and value.upper() in ('T', 'F'):
-        return value.upper() == 'T'
-    return value
-
 
 def suiteql_value(expression, value, is_boolean=False):
     """Normalize SuiteQL values for the catalog schema (no SOAP shaping)."""
     kind = expression['kind']
     if kind in ('customFields', 'transactionLines') and not value:
         return None
-    if is_boolean:
-        return suiteql_boolean(value)
     return value
 
 
@@ -58,8 +48,7 @@ def transform_data_hook(ns, stream):
                 prop = _property if is_oauth else internal_name_by_property[_property]
                 data_property = data.get(prop, None)
                 if is_oauth and _property in expressions:
-                    is_boolean = 'boolean' in schema_properties[_property].get('type', [])
-                    data_property = suiteql_value(expressions[_property], data_property, is_boolean)
+                    data_property = suiteql_value(expressions[_property], data_property)
                 if isinstance(data_property, datetime.datetime) is True:
                     data_property = data_property.isoformat()
                 result[_property] = data_property

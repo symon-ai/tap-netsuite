@@ -6,6 +6,7 @@ import singer.utils as singer_utils
 from singer import metadata
 from tap_netsuite.netsuite.exceptions import SymonException
 from tap_netsuite.netsuite.soap import Soap
+from tap_netsuite.netsuite.oauth import apply_refreshed_oauth_tokens
 from tap_netsuite.netsuite.suiteql_datasource import SuiteQLDataSource
 
 LOGGER = singer.get_logger()
@@ -109,7 +110,8 @@ class NetSuite:
                  ns_client_id=None,
                  ns_access_token=None,
                  ns_refresh_token=None,
-                 ns_client_secret=None):
+                 ns_client_secret=None,
+                 oauth_config=None):
 
         self.ns_account = ns_account
         self.ns_consumer_key = ns_consumer_key
@@ -123,6 +125,7 @@ class NetSuite:
         self.ns_access_token = ns_access_token
         self.ns_refresh_token = ns_refresh_token
         self.ns_client_secret = ns_client_secret
+        self.oauth_config = oauth_config
         self.select_fields_by_default = select_fields_by_default is True or (
                 isinstance(select_fields_by_default, str) and select_fields_by_default.lower() == 'true')
 
@@ -144,6 +147,11 @@ class NetSuite:
     def connect(self, caching=True):
         """Connect using the configured authentication method."""
         if self.ns_auth_method == AUTH_METHOD_OAUTH2:
+            def oauth_tokens_refreshed(access_token, refresh_token):
+                self.ns_access_token = access_token
+                self.ns_refresh_token = refresh_token
+                apply_refreshed_oauth_tokens(self.oauth_config, access_token, refresh_token)
+
             self.data_source = SuiteQLDataSource(
                 NS_OBJECT_DEFINITIONS,
                 account=self.ns_account,
@@ -151,7 +159,8 @@ class NetSuite:
                 client_secret=self.ns_client_secret,
                 refresh_token=self.ns_refresh_token,
                 access_token=self.ns_access_token,
-                is_sandbox=self.is_sandbox
+                is_sandbox=self.is_sandbox,
+                on_oauth_tokens_refreshed=oauth_tokens_refreshed
             )
         elif self.ns_auth_method == AUTH_METHOD_TBA:
             self.data_source = Soap(
