@@ -125,7 +125,7 @@ def stream_is_selected(mdata):
 
 
 # pylint: disable=undefined-variable
-def create_property_schema(field, mdata):
+def create_property_schema(field, mdata, suiteql_oauth=False):
     field_name = field['name']
     field_name_to_write = field['displayName']
 
@@ -136,7 +136,7 @@ def create_property_schema(field, mdata):
         mdata = metadata.write(
             mdata, ('properties', field_name_to_write), 'inclusion', 'available')
 
-    property_schema = netsuite.field_to_property_schema(field)
+    property_schema = netsuite.field_to_property_schema(field, suiteql_oauth=suiteql_oauth)
 
     return property_schema, mdata
 
@@ -273,6 +273,8 @@ def do_discover(ns):
     # For each Object describe it, loop its fields and build a schema
     entries = []
 
+    suiteql_oauth = ns.ns_auth_method == netsuite.AUTH_METHOD_OAUTH2
+
     for sobject_name in objects_to_discover:
 
         fields = ns.describe(sobject_name)
@@ -289,7 +291,7 @@ def do_discover(ns):
             field_name = f['displayName']
 
             property_schema, mdata = create_property_schema(
-                f, mdata)
+                f, mdata, suiteql_oauth=suiteql_oauth)
 
             if ns.select_fields_by_default:
                 mdata = metadata.write(

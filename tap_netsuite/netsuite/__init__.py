@@ -32,7 +32,7 @@ NS_OBJECT_DEFINITIONS = _load_object_definitions()
 NS_OBJECTS = NS_OBJECT_DEFINITIONS.keys()
 
 
-def field_to_property_schema(field):  # pylint:disable=too-many-branches
+def field_to_property_schema(field, suiteql_oauth=False):  # pylint:disable=too-many-branches
 
     number_type = {
         "type": [
@@ -90,9 +90,9 @@ def field_to_property_schema(field):  # pylint:disable=too-many-branches
     }
 
     ns_type = field['type']
-    property_schema = ns_types[ns_type]
-
-    return property_schema
+    if suiteql_oauth and ns_type == 'boolean':
+        return string_type
+    return ns_types[ns_type]
 
 
 class NetSuite:
