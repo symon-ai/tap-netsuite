@@ -11,7 +11,6 @@ from tap_netsuite.netsuite import NS_OBJECT_DEFINITIONS, field_to_property_schem
 from tap_netsuite.netsuite.exceptions import SymonException, TapNetSuiteQuotaExceededException
 from tap_netsuite.netsuite.oauth import (
     NetSuiteOAuthAuthorizationCodeTokenManager,
-    apply_refreshed_oauth_tokens,
     token_error,
 )
 from tap_netsuite.netsuite import NetSuite, AUTH_METHOD_OAUTH2
@@ -38,8 +37,9 @@ def suiteql_source(object_definitions=None, account_id='123'):
         refresh_token='refresh',
         access_token='access',
     )
-    return SuiteQLDataSource(object_definitions if object_definitions is not None else {},
-                             SuiteQLClient(account_id, tm))
+    source = SuiteQLDataSource(object_definitions if object_definitions is not None else {}, tm)
+    source.connect()
+    return source
 
 
 class FakeTokenManager:
@@ -609,28 +609,6 @@ class TestOAuthRefresh(unittest.TestCase):
         self.assertEqual(manager.refresh_token, 'new-refresh')
 
     @mock.patch('tap_netsuite.netsuite.oauth.requests.Session')
-    def test_refresh_invokes_persist_callback(self, session_cls):
-        callback = mock.Mock()
-        session = session_cls.return_value
-        session.post.return_value = response(200, {
-            'access_token': 'new-access',
-            'expires_in': 3600,
-            'refresh_token': 'new-refresh',
-        })
-        manager = NetSuiteOAuthAuthorizationCodeTokenManager(
-            account_id='123_SB1',
-            client_id='cid',
-            client_secret='secret',
-            refresh_token='old-refresh',
-            access_token=None,
-            on_tokens_refreshed=callback,
-        )
-        manager.invalidate()
-
-        manager.access_token()
-        callback.assert_called_once_with('new-access', 'new-refresh')
-
-    @mock.patch('tap_netsuite.netsuite.oauth.requests.Session')
     def test_refresh_keeps_refresh_token_when_response_omits_it(self, session_cls):
         session = session_cls.return_value
         session.post.return_value = response(200, {
@@ -650,46 +628,28 @@ class TestOAuthRefresh(unittest.TestCase):
         self.assertEqual(manager.refresh_token, 'same-refresh')
 
 
-class TestOAuthConfigPersistence(unittest.TestCase):
-    def test_apply_refreshed_oauth_tokens_updates_shared_config(self):
-        config = {'ns_refresh_token': 'old'}
-        apply_refreshed_oauth_tokens(config, 'access-2', 'refresh-2')
-        self.assertEqual(config['ns_access_token'], 'access-2')
-        self.assertEqual(config['ns_refresh_token'], 'refresh-2')
-
+class TestOAuthConnect(unittest.TestCase):
     @mock.patch('tap_netsuite.netsuite.oauth.requests.Session')
-    def test_refresh_updates_net_suite_and_shared_config(self, session_cls):
-        config = {
-            'ns_account': '123',
-            'ns_auth_method': AUTH_METHOD_OAUTH2,
-            'ns_client_id': 'cid',
-            'ns_client_secret': 'secret',
-            'ns_refresh_token': 'old-refresh',
-            'ns_access_token': 'old-access',
-        }
-        session = mock.Mock()
-        session_cls.return_value = session
+    def test_connected_token_manager_keeps_refreshed_tokens(self, session_cls):
+        session = session_cls.return_value
         session.post.return_value = response(200, {
             'access_token': 'new-access',
             'expires_in': 3600,
             'refresh_token': 'new-refresh',
         })
         ns = NetSuite(
-            ns_account=config['ns_account'],
-            ns_auth_method=config['ns_auth_method'],
-            ns_client_id=config['ns_client_id'],
-            ns_client_secret=config['ns_client_secret'],
-            ns_refresh_token=config['ns_refresh_token'],
-            ns_access_token=config['ns_access_token'],
-            oauth_config=config,
+            ns_account='123',
+            ns_auth_method=AUTH_METHOD_OAUTH2,
+            ns_client_id='cid',
+            ns_client_secret='secret',
+            ns_refresh_token='old-refresh',
+            ns_access_token='old-access',
         )
         ns.connect()
         token_manager = ns.data_source.client.token_manager
         token_manager.invalidate()
-        token_manager.access_token()
-        self.assertEqual(config['ns_access_token'], 'new-access')
-        self.assertEqual(config['ns_refresh_token'], 'new-refresh')
-        self.assertEqual(ns.ns_refresh_token, 'new-refresh')
+
+        self.assertEqual(token_manager.access_token(), 'new-access')
         self.assertEqual(token_manager.refresh_token, 'new-refresh')
 
 

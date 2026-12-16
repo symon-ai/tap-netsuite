@@ -344,10 +344,7 @@ def main_impl():
                       ns_client_id=CONFIG.get('ns_client_id'),
                       ns_access_token=CONFIG.get('ns_access_token'),
                       ns_refresh_token=CONFIG.get('ns_refresh_token'),
-                      ns_client_secret=CONFIG.get('ns_client_secret'),
-                      oauth_config=CONFIG
-                      if (CONFIG.get('ns_auth_method') or netsuite.AUTH_METHOD_TBA)
-                      == netsuite.AUTH_METHOD_OAUTH2 else None)
+                      ns_client_secret=CONFIG.get('ns_client_secret'))
         try:
             ns.connect()
         except (requests.exceptions.ConnectionError) as e:

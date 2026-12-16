@@ -10,6 +10,7 @@ import singer
 
 from .exceptions import SymonException
 from .suiteql import (
+    SuiteQLClient,
     SuiteQLQuery,
     incremental_predicate,
     sql_literal,
@@ -58,10 +59,14 @@ def _select_ref(select, id_key, name_key, column):
 
 
 class SuiteQLDataSource:
-    def __init__(self, object_definitions, client):
+    def __init__(self, object_definitions, token_manager):
         self.object_definitions = object_definitions
-        self.client = client
+        self.token_manager = token_manager
+        self.client = None
         self._custom_columns_by_table = {}
+
+    def connect(self):
+        self.client = SuiteQLClient(account_id=self.token_manager.account_id, token_manager=self.token_manager)
 
     @staticmethod
     def display_names(catalog_entry):

@@ -76,13 +76,6 @@ def token_error(response):
     )
 
 
-def apply_refreshed_oauth_tokens(oauth_config, access_token, refresh_token):
-    """Update the shared OAuth config dict after token refresh (same object passed into NetSuite)."""
-    if oauth_config is not None:
-        oauth_config['ns_access_token'] = access_token
-        oauth_config['ns_refresh_token'] = refresh_token
-
-
 class NetSuiteOAuthAuthorizationCodeTokenManager:
     """Refresh OAuth 2.0 authorization-code access tokens during long imports."""
 
@@ -91,14 +84,12 @@ class NetSuiteOAuthAuthorizationCodeTokenManager:
                  client_id,
                  client_secret,
                  refresh_token,
-                 access_token,
-                 on_tokens_refreshed=None):
+                 access_token):
         self.account_id = account_id
         self.client_id = client_id
         self.client_secret = client_secret
         self.refresh_token = refresh_token
         self.session = requests.Session()
-        self.on_tokens_refreshed = on_tokens_refreshed
 
         self._access_token = access_token
         if access_token:
@@ -166,12 +157,6 @@ class NetSuiteOAuthAuthorizationCodeTokenManager:
         rotated = body.get('refresh_token')
         if rotated:
             self.refresh_token = rotated
-
-        if self.on_tokens_refreshed:
-            try:
-                self.on_tokens_refreshed(self._access_token, self.refresh_token)
-            except Exception:
-                LOGGER.warning('OAuth token refresh callback failed', exc_info=True)
 
         expires_in = body.get('expires_in', DEFAULT_TOKEN_TTL_SECONDS)
         try:
