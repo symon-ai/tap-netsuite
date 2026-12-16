@@ -6,7 +6,7 @@ import singer.utils as singer_utils
 from singer import metadata
 from tap_netsuite.netsuite.exceptions import SymonException
 from tap_netsuite.netsuite.soap import Soap
-from tap_netsuite.netsuite.oauth import apply_refreshed_oauth_tokens
+from tap_netsuite.netsuite.oauth import oauth_token_manager
 from tap_netsuite.netsuite.suiteql_datasource import SuiteQLDataSource
 
 LOGGER = singer.get_logger()
@@ -132,6 +132,7 @@ class NetSuite:
         self.default_start_date = default_start_date
 
         self.data_source = None
+        self.oauth_token_manager = None
 
         # validate start_date
         if default_start_date is not None:
@@ -150,17 +151,20 @@ class NetSuite:
             def oauth_tokens_refreshed(access_token, refresh_token):
                 self.ns_access_token = access_token
                 self.ns_refresh_token = refresh_token
-                apply_refreshed_oauth_tokens(self.oauth_config, access_token, refresh_token)
 
-            self.data_source = SuiteQLDataSource(
-                NS_OBJECT_DEFINITIONS,
-                account=self.ns_account,
-                client_id=self.ns_client_id,
-                client_secret=self.ns_client_secret,
+            self.oauth_token_manager = oauth_token_manager(
+                self.ns_account,
+                self.ns_client_id,
+                self.ns_client_secret,
                 refresh_token=self.ns_refresh_token,
                 access_token=self.ns_access_token,
                 is_sandbox=self.is_sandbox,
-                on_oauth_tokens_refreshed=oauth_tokens_refreshed
+                oauth_config=self.oauth_config,
+                on_tokens_refreshed=oauth_tokens_refreshed,
+            )
+            self.data_source = SuiteQLDataSource(
+                NS_OBJECT_DEFINITIONS,
+                token_manager=self.oauth_token_manager,
             )
         elif self.ns_auth_method == AUTH_METHOD_TBA:
             self.data_source = Soap(

@@ -6,11 +6,9 @@ keyed by catalog display name with SuiteQL values.
 import os
 from collections import defaultdict
 
-import requests
 import singer
 
 from .exceptions import SymonException
-from .oauth import NetSuiteOAuthAuthorizationCodeTokenManager, resolve_account_id
 from .suiteql import (
     MAX_PAGE_SIZE,
     SuiteQLClient,
@@ -62,62 +60,23 @@ def _select_ref(select, id_key, name_key, column):
 
 
 class SuiteQLDataSource:
-    def __init__(self,
-                 object_definitions,
-                 account=None,
-                 client_id=None,
-                 access_token=None,
-                 client_secret=None,
-                 refresh_token=None,
-                 is_sandbox=False,
-                 page_size=MAX_PAGE_SIZE,
-                 on_oauth_tokens_refreshed=None):
+    def __init__(self, object_definitions, token_manager=None, page_size=MAX_PAGE_SIZE):
         self.object_definitions = object_definitions
-        self.account_id = resolve_account_id(account, is_sandbox)
-        self.client_id = client_id
-        self.access_token = access_token
-        self.client_secret = client_secret
-        self.refresh_token = refresh_token
+        self.token_manager = token_manager
         self.page_size = page_size
-        self.on_oauth_tokens_refreshed = on_oauth_tokens_refreshed
 
-        self.token_manager = None
         self.client = None
         self._custom_columns_by_table = {}
 
     def connect(self):
-        missing = [
-            name for name, value in (
-                ('account ID', self.account_id),
-                ('client ID', self.client_id),
-                ('client secret', self.client_secret),
-                ('access token', self.access_token),
-                ('refresh token', self.refresh_token)
-            ) if not value
-        ]
-        if missing:
+        if not self.token_manager:
             raise SymonException(
-                f'The NetSuite connection is missing the {", ".join(missing)}. '
-                'Please reconnect and try again.',
+                'The NetSuite OAuth token manager is not configured.',
                 'netSuite.NetSuiteMissingOAuthConfig'
             )
 
-        def tokens_refreshed(access_token, refresh_token):
-            self.access_token = access_token
-            self.refresh_token = refresh_token
-            if self.on_oauth_tokens_refreshed:
-                self.on_oauth_tokens_refreshed(access_token, refresh_token)
-
-        self.token_manager = NetSuiteOAuthAuthorizationCodeTokenManager(
-            account_id=self.account_id,
-            client_id=self.client_id,
-            client_secret=self.client_secret,
-            refresh_token=self.refresh_token,
-            access_token=self.access_token,
-            on_tokens_refreshed=tokens_refreshed
-        )
         self.client = SuiteQLClient(
-            account_id=self.account_id,
+            account_id=self.token_manager.account_id,
             token_manager=self.token_manager,
             page_size=self.page_size
         )
@@ -144,21 +103,8 @@ class SuiteQLDataSource:
         for page in self.client.iter_pages(plan['query']):
             yield self._assemble_page(page, plan)
 
-    # ---------------------------------------------------------------- building the query
-
     def _build_plan(self, stream, metadata, display_names, start_date):
-        """Build the stream's SuiteQL query and a reader for each catalog field.
-
-        Example for Invoice selecting Status, Account and TranId:
-
-            SELECT BUILTIN.DF(t.status) AS c0,
-                   t.account AS c1, BUILTIN.DF(t.account) AS n1,
-                   t.tranid AS c2,
-                   t.id AS keycol
-            FROM transaction t
-            WHERE (t.recordtype = 'invoice')
-            ORDER BY t.id ASC
-        """
+        """Build the stream's SuiteQL query and a reader for each catalog field."""
         alias = metadata['alias']
         field_types = {
             field['displayName']: field.get('type')
@@ -178,13 +124,9 @@ class SuiteQLDataSource:
                 continue
 
             if expression['kind'] == 'transactionLines':
-                # Fetched per page by a second query; see _fetch_lines.
-                # lineType splits one transaction's lines across lists: 'item' lines have an
-                # item, 'expense' lines (purchase order expenses) don't. Unset keeps every line.
                 lines[display_name] = expression.get('lineType')
                 continue
             if expression['kind'] == 'mainline':
-                # Header department/class, read from the main-line row the line query returns.
                 mainline[display_name] = expression['field']
                 continue
 
@@ -249,9 +191,8 @@ class SuiteQLDataSource:
         if kind == 'customFields':
             # Account-specific columns with a prefix, found up front and selected one by one:
             #   t.custbody_region AS f5x0, t.custbody_tier AS f5x1
-            _, select_columns, null_columns = self._custom_column_plan(
-                metadata['table'], expression['prefix'], alias, metadata.get('where', []),
-                metadata.get('recordTypes') or []
+            select_columns = self._custom_columns(
+                metadata['table'], expression['prefix'], alias, metadata.get('where', [])
             )
             keys = {}
             for offset, column in enumerate(select_columns):
@@ -261,8 +202,6 @@ class SuiteQLDataSource:
             def read_custom_fields(row):
                 values = {column: row.get(key) for column, key in keys.items()
                           if row.get(key) is not None}
-                for column in null_columns:
-                    values.setdefault(column, None)
                 return values or None
 
             return read_custom_fields
@@ -287,7 +226,7 @@ class SuiteQLDataSource:
             key = str(row.get(key_alias))
             lines = lines_by_key.get(key, [])
             for display_name, line_type in plan['lines'].items():
-                record[display_name] = [line for line in lines if _is_line_type(line, line_type)]
+                record[display_name] = [line for line in lines if _is_line_type(line, line_type)] or None
             main_line = main_by_key.get(key, {})
             for display_name, field in plan['mainline'].items():
                 record[display_name] = main_line.get(field)
@@ -361,32 +300,10 @@ class SuiteQLDataSource:
             return set()
         return {key for row in rows or [] for key in row if key.startswith(prefix)}
 
-    def _custom_column_plan(self, table, prefix, alias, where, record_types=()):
-        """Discover custom columns: sample for SELECT, metadata-only names emitted as null."""
-        record_types = tuple(record_types or ())
-        cache_key = (table, prefix, tuple(where), record_types)
-        if cache_key in self._custom_columns_by_table:
-            return self._custom_columns_by_table[cache_key]
-
-        metadata_columns = set()
-        for record_type in record_types:
-            try:
-                field_names = self.client.record_field_names(record_type)
-            except (SymonException, requests.RequestException, ValueError) as e:
-                LOGGER.warning('Could not read %s metadata for custom fields: %s', record_type, e)
-                continue
-            metadata_columns |= {name.lower() for name in field_names if name.lower().startswith(prefix)}
-
-        sample_columns = self._sample_custom_column_keys(table, prefix, alias, where)
-        unverified = metadata_columns - sample_columns
-        plan = (
-            sorted(metadata_columns | sample_columns),
-            sorted(sample_columns),
-            sorted(unverified),
-        )
-        self._custom_columns_by_table[cache_key] = plan
-        return plan
-
-    def _custom_columns(self, table, prefix, alias, where, record_types=()):
-        """All known custom column names for this table (metadata union sample)."""
-        return self._custom_column_plan(table, prefix, alias, where, record_types)[0]
+    def _custom_columns(self, table, prefix, alias, where):
+        """Custom column names seen in a sample of the table's rows, in sorted order."""
+        cache_key = (table, prefix, tuple(where))
+        if cache_key not in self._custom_columns_by_table:
+            self._custom_columns_by_table[cache_key] = sorted(
+                self._sample_custom_column_keys(table, prefix, alias, where))
+        return self._custom_columns_by_table[cache_key]

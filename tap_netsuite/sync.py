@@ -14,14 +14,6 @@ import types
 LOGGER = singer.get_logger()
 
 
-def suiteql_value(expression, value, is_boolean=False):
-    """Normalize SuiteQL values for the catalog schema (no SOAP shaping)."""
-    kind = expression['kind']
-    if kind in ('customFields', 'transactionLines') and not value:
-        return None
-    return value
-
-
 def get_internal_name_by_name(ns, stream):
     to_return = {}
     object_definition = ns.describe(stream)
@@ -33,11 +25,11 @@ def get_internal_name_by_name(ns, stream):
 
 def transform_data_hook(ns, stream):
     is_oauth = ns.ns_auth_method == AUTH_METHOD_OAUTH2
-    if is_oauth:
-        stream_metadata = ns.data_source.stream_metadata(stream)
-        expressions = stream_metadata.get('fields', {})
 
     def pre_hook(data, typ, schema):
+        if is_oauth and isinstance(data, list) and typ == 'string':
+            # Line lists are string fields in the catalog; send them as JSON, as dict values are.
+            return json.dumps(data, default=str)
         if not is_oauth:
             internal_name_by_property = get_internal_name_by_name(ns, stream)
         result = data
@@ -47,8 +39,6 @@ def transform_data_hook(ns, stream):
             for _property in schema_properties:
                 prop = _property if is_oauth else internal_name_by_property[_property]
                 data_property = data.get(prop, None)
-                if is_oauth and _property in expressions:
-                    data_property = suiteql_value(expressions[_property], data_property)
                 if isinstance(data_property, datetime.datetime) is True:
                     data_property = data_property.isoformat()
                 result[_property] = data_property

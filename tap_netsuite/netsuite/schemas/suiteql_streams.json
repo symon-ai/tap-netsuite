@@ -5,7 +5,6 @@
     "",
     "table: source table.",
     "alias: primary table alias.",
-    "recordTypes: REST record types whose metadata lists custom fields (Items spans several).",
     "keyColumn: key used for pagination.",
     "replication: incremental replication column.",
     "where: static filters.",
@@ -92,9 +91,6 @@
   "_transactionLineFieldsNote": "best-effort mapping from NetSuite docs; not verified against SOAP output",
   "Customer": {
     "table": "customer",
-    "recordTypes": [
-      "customer"
-    ],
     "alias": "c",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -140,9 +136,6 @@
   },
   "Accounts": {
     "table": "account",
-    "recordTypes": [
-      "account"
-    ],
     "alias": "a",
     "keyColumn": "id",
     "replication": null,
@@ -188,9 +181,6 @@
   },
   "Vendors": {
     "table": "vendor",
-    "recordTypes": [
-      "vendor"
-    ],
     "alias": "v",
     "keyColumn": "id",
     "replication": null,
@@ -248,9 +238,6 @@
   },
   "Classifications": {
     "table": "classification",
-    "recordTypes": [
-      "classification"
-    ],
     "alias": "cl",
     "keyColumn": "id",
     "replication": null,
@@ -361,9 +348,6 @@
   },
   "Invoice": {
     "table": "transaction",
-    "recordTypes": [
-      "invoice"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -473,9 +457,6 @@
   },
   "CustomerPayments": {
     "table": "transaction",
-    "recordTypes": [
-      "customerPayment"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -591,9 +572,6 @@
   },
   "VendorBills": {
     "table": "transaction",
-    "recordTypes": [
-      "vendorBill"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -662,9 +640,6 @@
   },
   "VendorPayment": {
     "table": "transaction",
-    "recordTypes": [
-      "vendorPayment"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -737,9 +712,6 @@
   },
   "InventoryTransfer": {
     "table": "transaction",
-    "recordTypes": [
-      "inventoryTransfer"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -806,9 +778,6 @@
   },
   "InventoryAdjustment": {
     "table": "transaction",
-    "recordTypes": [
-      "inventoryAdjustment"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -889,9 +858,6 @@
   },
   "SalesOrders": {
     "table": "transaction",
-    "recordTypes": [
-      "salesOrder"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -1552,9 +1518,6 @@
   },
   "CreditMemos": {
     "table": "transaction",
-    "recordTypes": [
-      "creditMemo"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -1962,9 +1925,6 @@
   },
   "PurchaseOrder": {
     "table": "transaction",
-    "recordTypes": [
-      "purchaseOrder"
-    ],
     "alias": "t",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -2241,9 +2201,6 @@
   },
   "InventoryItem": {
     "table": "item",
-    "recordTypes": [
-      "inventoryItem"
-    ],
     "alias": "i",
     "keyColumn": "id",
     "replication": "lastmodifieddate",
@@ -3207,30 +3164,6 @@
     "keyColumn": "id",
     "replication": "lastmodifieddate",
     "where": [],
-    "recordTypes": [
-      "inventoryItem",
-      "nonInventorySaleItem",
-      "nonInventoryPurchaseItem",
-      "nonInventoryResaleItem",
-      "serviceSaleItem",
-      "servicePurchaseItem",
-      "serviceResaleItem",
-      "otherChargeSaleItem",
-      "otherChargePurchaseItem",
-      "otherChargeResaleItem",
-      "kitItem",
-      "assemblyItem",
-      "lotNumberedInventoryItem",
-      "serializedInventoryItem",
-      "discountItem",
-      "markupItem",
-      "paymentItem",
-      "subtotalItem",
-      "descriptionItem",
-      "itemGroup",
-      "giftCertificateItem",
-      "downloadItem"
-    ],
     "fields": {
       "Id": {
         "kind": "column",

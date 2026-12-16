@@ -12,7 +12,6 @@ from .oauth import service_base_url
 LOGGER = singer.get_logger()
 
 QUERY_PATH = '/services/rest/query/v1/suiteql'
-METADATA_CATALOG_PATH = '/services/rest/record/v1/metadata-catalog'
 
 # NetSuite allows up to 1,000 rows per response.
 MAX_PAGE_SIZE = 1000
@@ -168,18 +167,6 @@ class SuiteQLClient:
                     'so the remaining rows could not be read.',
                     'netSuite.NetSuiteQueryFailed'
                 )
-
-    def record_field_names(self, record_type):
-        """Every field NetSuite defines for a REST record type, including custom fields."""
-        # JSON Schema lists each field under "properties", whether or not any row has a value.
-        response = self._request(self.session.get, f'{METADATA_CATALOG_PATH}/{record_type}',
-                                 {'Accept': 'application/schema+json'})
-        if response.status_code != 200:
-            raise SymonException(
-                f'NetSuite returned {response.status_code} for the {record_type} record metadata.',
-                'netSuite.NetSuiteQueryFailed'
-            )
-        return list((response.json().get('properties') or {}).keys())
 
     def _request(self, send, path, headers, **kwargs):
         """Send one request with `send` (session.post or session.get) and return the response.
