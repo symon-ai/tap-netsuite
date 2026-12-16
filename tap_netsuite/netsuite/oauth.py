@@ -83,33 +83,6 @@ def apply_refreshed_oauth_tokens(oauth_config, access_token, refresh_token):
         oauth_config['ns_refresh_token'] = refresh_token
 
 
-def oauth_token_manager(account,
-                        client_id,
-                        client_secret,
-                        refresh_token=None,
-                        access_token=None,
-                        is_sandbox=False,
-                        oauth_config=None,
-                        on_tokens_refreshed=None,
-                        session=None):
-    """Create the shared OAuth token manager (single source for SuiteQL REST credentials)."""
-
-    def tokens_refreshed(access, refresh):
-        apply_refreshed_oauth_tokens(oauth_config, access, refresh)
-        if on_tokens_refreshed:
-            on_tokens_refreshed(access, refresh)
-
-    return NetSuiteOAuthAuthorizationCodeTokenManager(
-        account_id=resolve_account_id(account, is_sandbox),
-        client_id=client_id,
-        client_secret=client_secret,
-        refresh_token=refresh_token,
-        access_token=access_token,
-        session=session,
-        on_tokens_refreshed=tokens_refreshed,
-    )
-
-
 class NetSuiteOAuthAuthorizationCodeTokenManager:
     """Refresh OAuth 2.0 authorization-code access tokens during long imports."""
 
@@ -117,15 +90,14 @@ class NetSuiteOAuthAuthorizationCodeTokenManager:
                  account_id,
                  client_id,
                  client_secret,
-                 refresh_token=None,
-                 access_token=None,
-                 session=None,
+                 refresh_token,
+                 access_token,
                  on_tokens_refreshed=None):
         self.account_id = account_id
         self.client_id = client_id
         self.client_secret = client_secret
         self.refresh_token = refresh_token
-        self.session = session or requests.Session()
+        self.session = requests.Session()
         self.on_tokens_refreshed = on_tokens_refreshed
 
         self._access_token = access_token

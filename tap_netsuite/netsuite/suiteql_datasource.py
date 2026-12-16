@@ -10,8 +10,6 @@ import singer
 
 from .exceptions import SymonException
 from .suiteql import (
-    MAX_PAGE_SIZE,
-    SuiteQLClient,
     SuiteQLQuery,
     incremental_predicate,
     sql_literal,
@@ -60,26 +58,10 @@ def _select_ref(select, id_key, name_key, column):
 
 
 class SuiteQLDataSource:
-    def __init__(self, object_definitions, token_manager=None, page_size=MAX_PAGE_SIZE):
+    def __init__(self, object_definitions, client):
         self.object_definitions = object_definitions
-        self.token_manager = token_manager
-        self.page_size = page_size
-
-        self.client = None
+        self.client = client
         self._custom_columns_by_table = {}
-
-    def connect(self):
-        if not self.token_manager:
-            raise SymonException(
-                'The NetSuite OAuth token manager is not configured.',
-                'netSuite.NetSuiteMissingOAuthConfig'
-            )
-
-        self.client = SuiteQLClient(
-            account_id=self.token_manager.account_id,
-            token_manager=self.token_manager,
-            page_size=self.page_size
-        )
 
     @staticmethod
     def display_names(catalog_entry):

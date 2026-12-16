@@ -1,12 +1,20 @@
+import json
 import unittest
 from unittest import mock
 
 import requests
 from singer import Transformer
 
+import tap_netsuite
 from tap_netsuite import sync
-from tap_netsuite.netsuite import AUTH_METHOD_OAUTH2, NS_OBJECT_DEFINITIONS, suiteql_datasource
-from tap_netsuite.netsuite.exceptions import SymonException
+from tap_netsuite.netsuite import NS_OBJECT_DEFINITIONS, field_to_property_schema, suiteql_datasource
+from tap_netsuite.netsuite.exceptions import SymonException, TapNetSuiteQuotaExceededException
+from tap_netsuite.netsuite.oauth import (
+    NetSuiteOAuthAuthorizationCodeTokenManager,
+    apply_refreshed_oauth_tokens,
+    token_error,
+)
+from tap_netsuite.netsuite import NetSuite, AUTH_METHOD_OAUTH2
 from tap_netsuite.netsuite.suiteql import SuiteQLClient, SuiteQLQuery, incremental_predicate
 from tap_netsuite.netsuite.suiteql_datasource import (
     TRANSACTION_LINE_FIELDS,
@@ -19,6 +27,19 @@ def response(status_code, body=None):
     resp.status_code = status_code
     resp.json.return_value = body or {}
     return resp
+
+
+def suiteql_source(object_definitions=None, account_id='123'):
+    """SuiteQL data source over a real client (tests mock the client's requests where needed)."""
+    tm = NetSuiteOAuthAuthorizationCodeTokenManager(
+        account_id=account_id,
+        client_id='cid',
+        client_secret='secret',
+        refresh_token='refresh',
+        access_token='access',
+    )
+    return SuiteQLDataSource(object_definitions if object_definitions is not None else {},
+                             SuiteQLClient(account_id, tm))
 
 
 class FakeTokenManager:
@@ -80,9 +101,11 @@ class TestIncrementalPredicate(unittest.TestCase):
 
 class TestSuiteQLClientRequests(unittest.TestCase):
     def setUp(self):
-        self.session = mock.Mock()
+        patcher = mock.patch('tap_netsuite.netsuite.suiteql.requests.Session')
+        self.session = patcher.start().return_value
+        self.addCleanup(patcher.stop)
         self.tokens = FakeTokenManager()
-        self.client = SuiteQLClient('123', self.tokens, session=self.session)
+        self.client = SuiteQLClient('123', self.tokens)
 
     def test_401_refreshes_token_once(self):
         self.session.post.side_effect = [response(401), response(200, {'items': [1]})]
@@ -94,18 +117,7 @@ class TestSuiteQLClientRequests(unittest.TestCase):
         with self.assertRaises(SymonException) as raised:
             self.client.execute('SELECT 1')
         self.assertEqual(raised.exception.code, 'netSuite.NetSuiteOAuthFailed')
-
-    def test_metadata_401_refreshes_token_once(self):
-        self.session.get.side_effect = [response(401), response(200, {'properties': {'custentity_a': {}}})]
-        self.assertEqual(self.client.record_field_names('customer'), ['custentity_a'])
-        self.assertEqual(self.tokens.invalidations, 1)
-        self.assertEqual(self.session.get.call_count, 2)
-
-    def test_metadata_second_401_fails_without_another_retry(self):
-        self.session.get.side_effect = [response(401), response(401)]
-        with self.assertRaises(SymonException):
-            self.client.record_field_names('customer')
-        self.assertEqual(self.session.get.call_count, 2)
+        self.assertEqual(self.session.post.call_count, 2)
 
     def test_server_error_not_retried(self):
         self.session.post.side_effect = [response(503)]
@@ -119,7 +131,7 @@ class TestSuiteQLClientRequests(unittest.TestCase):
         with self.assertRaises(SymonException) as raised:
             self.client.execute('SELECT 1')
         self.assertEqual(self.session.post.call_count, 1)
-        self.assertEqual(raised.exception.code, 'netSuite.NetSuiteConcurrencyLimitExceeded')
+        self.assertEqual(raised.exception.code, 'netSuite.NetSuiteQueryTimeout')
         self.assertIn('Integration Governance', str(raised.exception))
         self.assertIn('Concurrent request limit exceeded', str(raised.exception))
 
@@ -135,7 +147,9 @@ class TestSuiteQLClientRequests(unittest.TestCase):
         page_two = [{'keycol': 2, 'tiebreakcol': 2}]
         self.session.post.side_effect = [response(200, {'items': page_one}),
                                          response(200, {'items': page_two})]
-        self.client.page_size = 2
+        page_size = mock.patch('tap_netsuite.netsuite.suiteql.MAX_PAGE_SIZE', 2)
+        page_size.start()
+        self.addCleanup(page_size.stop)
         query = SuiteQLQuery(select={}, from_clause='x', key_column='a', tiebreak_column='b')
 
         pages = list(self.client.iter_pages(query))
@@ -148,10 +162,11 @@ class TestSuiteQLClientRequests(unittest.TestCase):
 @mock.patch('tap_netsuite.netsuite.suiteql.time')
 class TestRequestSpacing(unittest.TestCase):
     def setUp(self):
-        self.session = mock.Mock()
+        patcher = mock.patch('tap_netsuite.netsuite.suiteql.requests.Session')
+        self.session = patcher.start().return_value
+        self.addCleanup(patcher.stop)
         self.session.post.return_value = response(200, {'items': []})
-        self.session.get.return_value = response(200, {'properties': {}})
-        self.client = SuiteQLClient('123', FakeTokenManager(), session=self.session)
+        self.client = SuiteQLClient('123', FakeTokenManager())
 
     def test_first_request_sent_immediately(self, fake_time):
         fake_time.monotonic.return_value = 100.0
@@ -170,17 +185,17 @@ class TestRequestSpacing(unittest.TestCase):
         self.client.execute('SELECT 2')
         fake_time.sleep.assert_not_called()
 
-    def test_metadata_and_token_retry_requests_are_spaced(self, fake_time):
+    def test_token_retry_request_is_spaced(self, fake_time):
         fake_time.monotonic.return_value = 100.0
-        self.session.post.side_effect = [response(401), response(200, {'items': []})]
-        self.client.record_field_names('invoice')
+        self.session.post.side_effect = [response(401), response(200, {'items': []}), response(200, {'items': []})]
+        self.client.execute('SELECT 0')
         self.client.execute('SELECT 1')
         self.assertEqual(fake_time.sleep.call_count, 2)
 
 
 class TestTransactionLines(unittest.TestCase):
-    def test_lines_attached_in_soap_shape(self):
-        source = SuiteQLDataSource({}, account='123')
+    def test_lines_attached_as_suiteql_values(self):
+        source = suiteql_source()
         index = {soap_name: i for i, (soap_name, _, _) in enumerate(TRANSACTION_LINE_FIELDS)}
         row = {'parenttxn': 10, f'l{index["item"]}': 7, f'ln{index["item"]}': 'Widget',
                f'l{index["amount"]}': -25.0, f'l{index["isClosed"]}': 'T'}
@@ -191,13 +206,11 @@ class TestTransactionLines(unittest.TestCase):
 
         records = source._assemble_page([{'keycol': 10}, {'keycol': 11}], plan)
 
-        expression = {'kind': 'transactionLines', 'wrapper': 'item'}
-        line = sync.soap_value(expression, records[0]['ItemList'], line_sign=-1)['item'][0]
-        self.assertEqual(line['item']['internalId'], '7')
-        self.assertEqual(line['item']['name'], 'Widget')
-        self.assertEqual(line['amount'], 25.0)
-        self.assertIs(line['isClosed'], True)
-        self.assertIsNone(sync.soap_value(expression, records[1]['ItemList']))
+        line = records[0]['ItemList'][0]
+        self.assertEqual(line['item'], {'id': 7, 'name': 'Widget'})
+        self.assertEqual(line['amount'], -25.0)
+        self.assertEqual(line['isClosed'], 'T')
+        self.assertIsNone(records[1]['ItemList'])
         query = source.client.iter_pages.call_args.args[0]
         self.assertEqual(query.tiebreak_column, 'tl.id')
 
@@ -213,7 +226,7 @@ class TestTransactionLines(unittest.TestCase):
                 f'ln{index["department"]}': None if department is None else f'Dept {department}'}
 
     def test_item_lines_exclude_main_and_tax_lines(self):
-        source = SuiteQLDataSource({}, account='123')
+        source = suiteql_source()
         source.client = mock.Mock()
         source.client.iter_pages.return_value = [[self.line_row(10, 'F', item=7)]]
 
@@ -224,7 +237,7 @@ class TestTransactionLines(unittest.TestCase):
         self.assertIn("(tl.mainline = 'F')", sql)
 
     def test_department_read_from_main_line_and_kept_out_of_item_lines(self):
-        source = SuiteQLDataSource({}, account='123')
+        source = suiteql_source()
         source.client = mock.Mock()
         source.client.iter_pages.return_value = [[
             self.line_row(10, 'T', department=3), self.line_row(10, 'F', item=7, department=4)]]
@@ -236,16 +249,13 @@ class TestTransactionLines(unittest.TestCase):
         sql = source.client.iter_pages.call_args.args[0].render()
         self.assertIn("(tl.taxline = 'F')", sql)
         self.assertNotIn("tl.mainline = 'F'", sql)
-        self.assertEqual(sync.soap_value({'kind': 'mainline', 'field': 'department'},
-                                         records[0]['Department'])['name'], 'Dept 3')
+        self.assertEqual(records[0]['Department']['name'], 'Dept 3')
         self.assertEqual([line['item']['id'] for line in records[0]['ItemList']], [7])
         # A transaction without a main-line row gets no department rather than failing.
         self.assertIsNone(records[1]['Department'])
-        self.assertIsNone(sync.soap_value({'kind': 'mainline', 'field': 'department'},
-                                          records[1]['Department']))
 
     def test_department_alone_still_fetches_lines_once_without_item_list(self):
-        source = SuiteQLDataSource({}, account='123')
+        source = suiteql_source()
         source.client = mock.Mock()
         source.client.iter_pages.return_value = [[self.line_row(10, 'T', department=3)]]
 
@@ -257,7 +267,7 @@ class TestTransactionLines(unittest.TestCase):
         self.assertNotIn('ItemList', records[0])
 
     def test_purchase_order_expense_lines_split_from_item_lines(self):
-        source = SuiteQLDataSource(NS_OBJECT_DEFINITIONS, account='123')
+        source = suiteql_source(NS_OBJECT_DEFINITIONS)
         source.client = mock.Mock()
         source.client.iter_pages.return_value = [[
             self.line_row(10, 'F', item=7), self.line_row(10, 'F', department=2)]]
@@ -269,13 +279,10 @@ class TestTransactionLines(unittest.TestCase):
 
         self.assertEqual([line['item']['id'] for line in record['ItemList']], [7])
         self.assertEqual([line['department']['id'] for line in record['ExpenseList']], [2])
-        fields = suiteql_datasource.SUITEQL_STREAM_METADATA['PurchaseOrder']['fields']
-        expense = sync.soap_value(fields['ExpenseList'], record['ExpenseList'])
-        self.assertEqual(list(expense), ['expense'])
-        self.assertIsNone(sync.soap_value(fields['ExpenseList'], []))
+        self.assertEqual(len(record['ExpenseList']), 1)
 
     def test_streams_without_line_type_keep_every_line(self):
-        source = SuiteQLDataSource({}, account='123')
+        source = suiteql_source()
         source.client = mock.Mock()
         source.client.iter_pages.return_value = [[
             self.line_row(10, 'F', item=7), self.line_row(10, 'F')]]
@@ -285,20 +292,20 @@ class TestTransactionLines(unittest.TestCase):
         self.assertEqual(len(record['ItemList']), 2)
 
     def test_no_line_query_when_neither_lines_nor_department_selected(self):
-        source = SuiteQLDataSource({}, account='123')
+        source = suiteql_source()
         source.client = mock.Mock()
         source._assemble_page([{'keycol': 10}], self.page_plan({}, {}))
         source.client.iter_pages.assert_not_called()
 
     def test_custom_columns_merged_across_rows(self):
-        source = SuiteQLDataSource({}, account='123')
+        source = suiteql_source()
         source.client = mock.Mock()
         source.client.execute.return_value = [{'custentity_a': 1}, {'custentity_b': 2, 'id': 1}]
         self.assertEqual(source._custom_columns('customer', 'custentity', 'c', []),
                          ['custentity_a', 'custentity_b'])
 
     def test_custom_columns_use_stream_filter_and_sample_limit(self):
-        source = SuiteQLDataSource({}, account='123')
+        source = suiteql_source()
         source.client = mock.Mock()
         source.client.execute.return_value = []
         source._custom_columns('transaction', 'custbody', 't', ["t.recordtype = 'invoice'"])
@@ -307,61 +314,9 @@ class TestTransactionLines(unittest.TestCase):
             limit=suiteql_datasource.CUSTOM_COLUMN_SAMPLE_SIZE
         )
 
-    def test_custom_columns_add_metadata_fields_without_checking_them(self):
-        source = SuiteQLDataSource({}, account='123')
-        source.client = mock.Mock()
-        source.client.execute.return_value = [{'custentity_a': 1}]
-        source.client.record_field_names.return_value = ['companyName', 'custentity_a', 'custentity_EMPTY']
-
-        self.assertEqual(source._custom_columns('customer', 'custentity', 'c', [], ['customer']),
-                         ['custentity_a', 'custentity_empty'])
-        source.client.record_field_names.assert_called_once_with('customer')
-        # Only the sample query; metadata fields are not test-queried.
-        source.client.execute.assert_called_once()
-
-    def test_custom_columns_fall_back_to_sample_when_metadata_fails(self):
-        source = SuiteQLDataSource({}, account='123')
-        source.client = mock.Mock()
-        source.client.execute.return_value = [{'custentity_a': 1}]
-        source.client.record_field_names.side_effect = SymonException('forbidden', 'netSuite.NetSuiteQueryFailed')
-
-        self.assertEqual(source._custom_columns('customer', 'custentity', 'c', [], ['customer']),
-                         ['custentity_a'])
-
-    def test_custom_columns_merge_metadata_across_record_types(self):
-        source = SuiteQLDataSource({}, account='123')
-        source.client = mock.Mock()
-        source.client.execute.return_value = []
-        fields = {'inventoryItem': ['custitem_color'], 'serviceSaleItem': ['custitem_hours']}
-
-        def record_field_names(record_type):
-            if record_type not in fields:
-                raise SymonException('not found', 'netSuite.NetSuiteQueryFailed')
-            return fields[record_type]
-
-        source.client.record_field_names.side_effect = record_field_names
-
-        self.assertEqual(
-            source._custom_columns('item', 'custitem', 'i', [],
-                                   ['inventoryItem', 'kitItem', 'serviceSaleItem']),
-            ['custitem_color', 'custitem_hours']
-        )
-
-    def test_record_field_names_reads_schema_properties(self):
-        session = mock.Mock()
-        session.get.return_value = response(200, {'properties': {'id': {}, 'custbody_x': {}}})
-        client = SuiteQLClient('123_SB1', FakeTokenManager(), session=session)
-
-        self.assertEqual(client.record_field_names('salesOrder'), ['id', 'custbody_x'])
-        url = session.get.call_args.args[0]
-        self.assertEqual(url, 'https://123-sb1.suitetalk.api.netsuite.com'
-                              '/services/rest/record/v1/metadata-catalog/salesOrder')
-        self.assertEqual(session.get.call_args.kwargs['headers']['Accept'], 'application/schema+json')
-
-
 class TestCurrenciesSuiteQL(unittest.TestCase):
     def setUp(self):
-        self.source = SuiteQLDataSource(NS_OBJECT_DEFINITIONS, account='123')
+        self.source = suiteql_source(NS_OBJECT_DEFINITIONS)
         self.source.client = mock.Mock()
         self.source.client.iter_pages.side_effect = lambda query: iter([[]])
         self.catalog_entry = {
@@ -439,7 +394,7 @@ class TestQueryErrors(unittest.TestCase):
 
 class TestCustomerPaymentsSuiteQL(unittest.TestCase):
     def setUp(self):
-        self.source = SuiteQLDataSource(NS_OBJECT_DEFINITIONS, account='123')
+        self.source = suiteql_source(NS_OBJECT_DEFINITIONS)
         self.source._custom_columns = mock.Mock(return_value=[])
         display_names = ['Status', 'Cleared', 'Account', 'CustomerRef', 'Balance']
         self.plan = self.source._build_plan(
@@ -457,26 +412,22 @@ class TestCustomerPaymentsSuiteQL(unittest.TestCase):
         self.assertNotIn('LEFT JOIN customer', sql)
         self.assertIn('Balance', self.plan['unsupported'])
 
-    def test_values_converted_to_soap_format_in_sync(self):
+    def test_values_pass_through_suiteql_shape(self):
         row = {'c0': 'Customer Payment : Deposited', 'c1': 'T', 'c2': 9, 'n2': '1000 Checking',
                'keycol': 1}
         record = self.source._assemble_page([row], self.plan)[0]
         fields = suiteql_datasource.SUITEQL_STREAM_METADATA['CustomerPayments']['fields']
 
-        def soap(name):
-            return sync.soap_value(fields[name], record[name])
-
-        self.assertEqual(soap('Status'), 'Deposited')
-        self.assertEqual(soap('Cleared'), 'True')
-        self.assertEqual(soap('Account')['internalId'], '9')
-        self.assertEqual(soap('Account')['name'], '1000 Checking')
-        self.assertIsNone(soap('CustomerRef'))
+        self.assertEqual(record['Status'], 'Customer Payment : Deposited')
+        self.assertEqual(record['Cleared'], 'T')
+        self.assertEqual(record['Account'], {'id': 9, 'name': '1000 Checking'})
+        self.assertEqual(record['CustomerRef'], {'id': None, 'name': None})
         self.assertNotIn('Balance', record)
 
 
 class TestNoJoins(unittest.TestCase):
     def setUp(self):
-        self.source = SuiteQLDataSource(NS_OBJECT_DEFINITIONS, account='123')
+        self.source = suiteql_source(NS_OBJECT_DEFINITIONS)
 
     def plan(self, stream, display_names):
         return self.source._build_plan(
@@ -498,11 +449,12 @@ class TestNoJoins(unittest.TestCase):
         self.assertIn('i.currency AS c0, BUILTIN.DF(i.currency) AS n0', sql)
         self.assertEqual(plan['unsupported'], [])
 
-    def test_inventory_adjustment_location_read_from_the_transaction_table(self):
-        plan = self.plan('InventoryAdjustment', ['AdjLocationRef', 'DepartmentRef'])
+    def test_inventory_adjustment_location_and_adj_location(self):
+        plan = self.plan('InventoryAdjustment', ['AdjLocationRef', 'LocationRef', 'DepartmentRef'])
         sql = plan['query'].render()
         self.assertNotIn('JOIN', sql)
-        self.assertIn('t.location AS c0, BUILTIN.DF(t.location) AS n0', sql)
+        self.assertIn('t.location AS c1, BUILTIN.DF(t.location) AS n1', sql)
+        self.assertEqual(plan['unsupported'], ['AdjLocationRef'])
         self.assertEqual(plan['mainline'], {'DepartmentRef': 'department'})
 
     def test_address_lists_read_from_the_transaction_addresses(self):
@@ -532,12 +484,6 @@ class TestNoJoins(unittest.TestCase):
                 self.assertIn(sql_part, sql)
                 self.assertEqual(plan['unsupported'], [])
 
-    def test_address_converted_to_a_soap_record_ref(self):
-        expression = suiteql_datasource.SUITEQL_STREAM_METADATA['SalesOrders']['fields']['BillAddressList']
-        self.assertEqual(sync.soap_value(expression, {'id': 12, 'name': 'Acme\n1 Main St'}),
-                         {'name': 'Acme\n1 Main St', 'internalId': '12', 'externalId': None, 'type': None})
-        self.assertIsNone(sync.soap_value(expression, {'id': None, 'name': None}))
-
     def test_columns_netsuite_does_not_expose_are_unsupported(self):
         self.assertEqual(self.plan('PriceLevel', ['UpdateExistingPrices'])['unsupported'],
                          ['UpdateExistingPrices'])
@@ -556,9 +502,8 @@ class TestNoJoins(unittest.TestCase):
 
 class TestDatetimeColumns(unittest.TestCase):
     def setUp(self):
-        self.source = SuiteQLDataSource(
-            {'Customer': [{'displayName': 'lastModifiedDate', 'type': 'datetime'}]},
-            account='123'
+        self.source = suiteql_source(
+            {'Customer': [{'displayName': 'lastModifiedDate', 'type': 'datetime'}]}
         )
         self.metadata = {'alias': 'c', 'table': 'customer', 'keyColumn': 'id',
                          'fields': {'lastModifiedDate': {'kind': 'column', 'expr': 'lastmodifieddate'}}}
@@ -595,14 +540,177 @@ class TestDatetimeColumns(unittest.TestCase):
     def test_null_datetime_stays_null(self):
         self.assertIsNone(self.transform(None))
 
-    def test_boolean_t_f_converted_before_transformer(self):
+    def test_oauth_discover_schema_types_booleans_as_strings(self):
+        field = {'displayName': 'IsInactive', 'name': 'isInactive', 'type': 'boolean'}
+        self.assertIn('boolean', field_to_property_schema(field)['type'])
+        self.assertEqual(field_to_property_schema(field, suiteql_oauth=True)['type'], ['string', 'null'])
+
+    def test_boolean_f_stays_f_with_oauth_string_schema(self):
         metadata = {'fields': {'IsInactive': {'kind': 'column', 'expr': 'isinactive'}}}
         ns = mock.Mock(ns_auth_method=AUTH_METHOD_OAUTH2)
         ns.data_source.stream_metadata.return_value = metadata
-        schema = {'type': 'object', 'properties': {'IsInactive': {'type': ['boolean', 'null']}}}
+        schema = {'type': 'object', 'properties': {'IsInactive': {'type': ['string', 'null']}}}
 
         with Transformer(pre_hook=sync.transform_data_hook(ns, 'Customer')) as transformer:
-            self.assertIs(transformer.transform({'IsInactive': 'F'}, schema)['IsInactive'], False)
+            self.assertEqual(transformer.transform({'IsInactive': 'F'}, schema)['IsInactive'], 'F')
+
+
+class TestMainExit(unittest.TestCase):
+    @mock.patch('tap_netsuite.main_impl')
+    def test_symon_exception_exits_with_status_one_without_traceback(self, main_impl):
+        main_impl.side_effect = SymonException('too many requests', 'netSuite.NetSuiteQueryTimeout')
+        with self.assertRaises(SystemExit) as raised:
+            tap_netsuite.main()
+        self.assertEqual(raised.exception.code, 1)
+
+    @mock.patch('tap_netsuite.main_impl')
+    def test_quota_exception_exits_with_status_two(self, main_impl):
+        main_impl.side_effect = TapNetSuiteQuotaExceededException('quota exceeded')
+        with self.assertRaises(SystemExit) as raised:
+            tap_netsuite.main()
+        self.assertEqual(raised.exception.code, 2)
+
+
+class TestLineListValues(unittest.TestCase):
+    def transform(self, value):
+        ns = mock.Mock(ns_auth_method=AUTH_METHOD_OAUTH2)
+        ns.data_source.stream_metadata.return_value = {'fields': {}}
+        schema = {'type': 'object', 'properties': {'ItemList': {'type': ['string', 'null']}}}
+        with Transformer(pre_hook=sync.transform_data_hook(ns, 'Invoice')) as transformer:
+            return transformer.transform({'ItemList': value}, schema)['ItemList']
+
+    def test_non_empty_line_list_is_sent_as_json(self):
+        lines = [{'item': {'id': 7, 'name': 'Widget'}, 'quantity': 2.0}]
+        self.assertEqual(json.loads(self.transform(lines)), lines)
+
+    def test_missing_line_list_stays_null(self):
+        self.assertIsNone(self.transform(None))
+
+
+class TestOAuthRefresh(unittest.TestCase):
+    @mock.patch('tap_netsuite.netsuite.oauth.requests.Session')
+    def test_refresh_stores_rotated_refresh_token(self, session_cls):
+        session = session_cls.return_value
+        session.post.return_value = response(200, {
+            'access_token': 'new-access',
+            'expires_in': 3600,
+            'refresh_token': 'new-refresh',
+        })
+        manager = NetSuiteOAuthAuthorizationCodeTokenManager(
+            account_id='123_SB1',
+            client_id='cid',
+            client_secret='secret',
+            refresh_token='old-refresh',
+            access_token=None,
+        )
+        manager.invalidate()
+
+        self.assertEqual(manager.access_token(), 'new-access')
+        self.assertEqual(manager.refresh_token, 'new-refresh')
+
+    @mock.patch('tap_netsuite.netsuite.oauth.requests.Session')
+    def test_refresh_invokes_persist_callback(self, session_cls):
+        callback = mock.Mock()
+        session = session_cls.return_value
+        session.post.return_value = response(200, {
+            'access_token': 'new-access',
+            'expires_in': 3600,
+            'refresh_token': 'new-refresh',
+        })
+        manager = NetSuiteOAuthAuthorizationCodeTokenManager(
+            account_id='123_SB1',
+            client_id='cid',
+            client_secret='secret',
+            refresh_token='old-refresh',
+            access_token=None,
+            on_tokens_refreshed=callback,
+        )
+        manager.invalidate()
+
+        manager.access_token()
+        callback.assert_called_once_with('new-access', 'new-refresh')
+
+    @mock.patch('tap_netsuite.netsuite.oauth.requests.Session')
+    def test_refresh_keeps_refresh_token_when_response_omits_it(self, session_cls):
+        session = session_cls.return_value
+        session.post.return_value = response(200, {
+            'access_token': 'new-access',
+            'expires_in': 3600,
+        })
+        manager = NetSuiteOAuthAuthorizationCodeTokenManager(
+            account_id='123_SB1',
+            client_id='cid',
+            client_secret='secret',
+            refresh_token='same-refresh',
+            access_token=None,
+        )
+        manager.invalidate()
+
+        self.assertEqual(manager.access_token(), 'new-access')
+        self.assertEqual(manager.refresh_token, 'same-refresh')
+
+
+class TestOAuthConfigPersistence(unittest.TestCase):
+    def test_apply_refreshed_oauth_tokens_updates_shared_config(self):
+        config = {'ns_refresh_token': 'old'}
+        apply_refreshed_oauth_tokens(config, 'access-2', 'refresh-2')
+        self.assertEqual(config['ns_access_token'], 'access-2')
+        self.assertEqual(config['ns_refresh_token'], 'refresh-2')
+
+    @mock.patch('tap_netsuite.netsuite.oauth.requests.Session')
+    def test_refresh_updates_net_suite_and_shared_config(self, session_cls):
+        config = {
+            'ns_account': '123',
+            'ns_auth_method': AUTH_METHOD_OAUTH2,
+            'ns_client_id': 'cid',
+            'ns_client_secret': 'secret',
+            'ns_refresh_token': 'old-refresh',
+            'ns_access_token': 'old-access',
+        }
+        session = mock.Mock()
+        session_cls.return_value = session
+        session.post.return_value = response(200, {
+            'access_token': 'new-access',
+            'expires_in': 3600,
+            'refresh_token': 'new-refresh',
+        })
+        ns = NetSuite(
+            ns_account=config['ns_account'],
+            ns_auth_method=config['ns_auth_method'],
+            ns_client_id=config['ns_client_id'],
+            ns_client_secret=config['ns_client_secret'],
+            ns_refresh_token=config['ns_refresh_token'],
+            ns_access_token=config['ns_access_token'],
+            oauth_config=config,
+        )
+        ns.connect()
+        token_manager = ns.data_source.client.token_manager
+        token_manager.invalidate()
+        token_manager.access_token()
+        self.assertEqual(config['ns_access_token'], 'new-access')
+        self.assertEqual(config['ns_refresh_token'], 'new-refresh')
+        self.assertEqual(ns.ns_refresh_token, 'new-refresh')
+        self.assertEqual(token_manager.refresh_token, 'new-refresh')
+
+
+class TestTokenError(unittest.TestCase):
+    def test_invalid_client_message(self):
+        error = token_error(response(401, {
+            'error': 'invalid_client',
+            'error_description': 'Client authentication failed',
+        }))
+        self.assertEqual(error.code, 'netSuite.NetSuiteInvalidOAuthClient')
+        self.assertIn('client ID or client secret', str(error))
+        self.assertIn('Client authentication failed', str(error))
+
+    def test_invalid_grant_message(self):
+        error = token_error(response(400, {
+            'error': 'invalid_grant',
+            'error_description': 'Refresh token expired',
+        }))
+        self.assertEqual(error.code, 'netSuite.NetSuiteInvalidOAuthGrant')
+        self.assertIn('Reconnect', str(error))
+        self.assertIn('refresh token expired', str(error))
 
 
 if __name__ == '__main__':

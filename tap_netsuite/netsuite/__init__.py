@@ -6,7 +6,12 @@ import singer.utils as singer_utils
 from singer import metadata
 from tap_netsuite.netsuite.exceptions import SymonException
 from tap_netsuite.netsuite.soap import Soap
-from tap_netsuite.netsuite.oauth import oauth_token_manager
+from tap_netsuite.netsuite.oauth import (
+    NetSuiteOAuthAuthorizationCodeTokenManager,
+    apply_refreshed_oauth_tokens,
+    resolve_account_id,
+)
+from tap_netsuite.netsuite.suiteql import SuiteQLClient
 from tap_netsuite.netsuite.suiteql_datasource import SuiteQLDataSource
 
 LOGGER = singer.get_logger()
@@ -132,7 +137,6 @@ class NetSuite:
         self.default_start_date = default_start_date
 
         self.data_source = None
-        self.oauth_token_manager = None
 
         # validate start_date
         if default_start_date is not None:
@@ -151,20 +155,19 @@ class NetSuite:
             def oauth_tokens_refreshed(access_token, refresh_token):
                 self.ns_access_token = access_token
                 self.ns_refresh_token = refresh_token
+                apply_refreshed_oauth_tokens(self.oauth_config, access_token, refresh_token)
 
-            self.oauth_token_manager = oauth_token_manager(
-                self.ns_account,
-                self.ns_client_id,
-                self.ns_client_secret,
+            token_manager = NetSuiteOAuthAuthorizationCodeTokenManager(
+                account_id=resolve_account_id(self.ns_account, self.is_sandbox),
+                client_id=self.ns_client_id,
+                client_secret=self.ns_client_secret,
                 refresh_token=self.ns_refresh_token,
                 access_token=self.ns_access_token,
-                is_sandbox=self.is_sandbox,
-                oauth_config=self.oauth_config,
                 on_tokens_refreshed=oauth_tokens_refreshed,
             )
             self.data_source = SuiteQLDataSource(
                 NS_OBJECT_DEFINITIONS,
-                token_manager=self.oauth_token_manager,
+                SuiteQLClient(account_id=token_manager.account_id, token_manager=token_manager),
             )
         elif self.ns_auth_method == AUTH_METHOD_TBA:
             self.data_source = Soap(
@@ -176,13 +179,12 @@ class NetSuite:
                 is_sandbox=self.is_sandbox,
                 caching=caching
             )
+            self.data_source.connect()
         else:
             raise SymonException(
                 f'Unknown NetSuite authentication method: {self.ns_auth_method}.',
                 'netSuite.NetSuiteUnknownAuthMethod'
             )
-
-        self.data_source.connect()
 
     def get_start_date(self, state, catalog_entry):
         catalog_metadata = metadata.to_map(catalog_entry['metadata'])

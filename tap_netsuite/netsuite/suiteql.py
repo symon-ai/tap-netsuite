@@ -117,21 +117,19 @@ class SuiteQLQuery:
 
 
 class SuiteQLClient:
-    def __init__(self, account_id, token_manager, session=None, page_size=MAX_PAGE_SIZE):
+    def __init__(self, account_id, token_manager):
         self.account_id = account_id
         self.token_manager = token_manager
-        self.session = session or requests.Session()
-        self.page_size = min(page_size, MAX_PAGE_SIZE)
+        self.session = requests.Session()
         self._last_request_at = None
 
     def execute(self, sql, limit=None):
         """Run one query and return its first page of rows."""
         try:
             response = self._request(
-                self.session.post, QUERY_PATH,
                 {'Content-Type': 'application/json', 'Prefer': 'transient'},
                 # offset stays 0; paging is done in the WHERE clause (see SuiteQLQuery).
-                params={'limit': min(limit or self.page_size, MAX_PAGE_SIZE), 'offset': 0},
+                params={'limit': min(limit or MAX_PAGE_SIZE, MAX_PAGE_SIZE), 'offset': 0},
                 json={'q': sql}
             )
         except requests.exceptions.Timeout as e:
@@ -157,7 +155,7 @@ class SuiteQLClient:
             yield items
 
             # A short page means there's nothing left.
-            if len(items) < self.page_size:
+            if len(items) < MAX_PAGE_SIZE:
                 return
 
             after_key = query.next_key(items[-1])
@@ -168,16 +166,16 @@ class SuiteQLClient:
                     'netSuite.NetSuiteQueryFailed'
                 )
 
-    def _request(self, send, path, headers, **kwargs):
-        """Send one request with `send` (session.post or session.get) and return the response.
+    def _request(self, headers, **kwargs):
+        """POST one SuiteQL query and return the response.
 
         Failures are not retried here; the app retries the whole import. The one exception
         is a 401: the cached access token may have been revoked, so refresh it and resend once.
         """
         for attempt in (1, 2):
             self._wait_for_turn()
-            response = send(
-                f'{service_base_url(self.account_id)}{path}',
+            response = self.session.post(
+                f'{service_base_url(self.account_id)}{QUERY_PATH}',
                 headers={'Authorization': f'Bearer {self.token_manager.access_token()}', **headers},
                 timeout=REQUEST_TIMEOUT_SECONDS,
                 **kwargs
@@ -231,7 +229,7 @@ class SuiteQLClient:
                        'Grant the role permission to these records (and REST Web Services), '
                        'or deselect the affected columns.')
         elif status == 429:
-            code = 'netSuite.NetSuiteConcurrencyLimitExceeded'
+            code = 'netSuite.NetSuiteQueryTimeout'
             message = ('NetSuite rejected the request because too many requests are running on this '
                        'account at once. Wait for other imports or integrations using this NetSuite '
                        'account to finish and try again, or raise the limit under Setup > Integration > '
