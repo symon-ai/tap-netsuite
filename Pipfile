@@ -9,7 +9,7 @@ backoff = {version = "==2.2.1", markers = "python_version >= \"3.13\" and python
 certifi = {version = "==2026.10.23", markers = "python_version >= \"3.13\" and python_full_version < \"4.0.0\""}
 charset-normalizer = {version = "==3.4.4", markers = "python_version >= \"3.13\" and python_full_version < \"4.0.0\""}
 ciso8601 = {version = "==2.3.3", markers = "python_full_version >= \"3.13.0\" and python_full_version < \"4.0.0\""}
-idna = {version = "==3.11", markers = "python_version >= \"3.13\" and python_full_version < \"4.0.0\""}
+idna = {version = "==3.15", markers = "python_version >= \"3.13\" and python_full_version < \"4.0.0\""}
 isodate = {version = "==0.7.2", markers = "python_version >= \"3.13\" and python_full_version < \"4.0.0\""}
 jsonpath-ng = {version = "==1.8.0", markers = "python_full_version >= \"3.13.0\" and python_full_version < \"4.0.0\""}
 jsonschema = {version = "==2.6.0", markers = "python_full_version >= \"3.13.0\" and python_full_version < \"4.0.0\""}
