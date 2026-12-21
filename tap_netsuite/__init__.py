@@ -47,23 +47,53 @@ import requests
 
 LOGGER = singer.get_logger()
 
-REQUIRED_CONFIG_KEYS = [
+BASE_REQUIRED_CONFIG_KEYS = [
     'ns_account',
-    'ns_consumer_key',
-    'ns_consumer_secret',
-    'ns_token_key',
-    'ns_token_secret',
     'select_fields_by_default'
 ]
 
+# Required keys depend on the authentication method.
+REQUIRED_CONFIG_KEYS_BY_AUTH_METHOD = {
+    netsuite.AUTH_METHOD_TBA: BASE_REQUIRED_CONFIG_KEYS + [
+        'ns_consumer_key',
+        'ns_consumer_secret',
+        'ns_token_key',
+        'ns_token_secret'
+    ],
+    netsuite.AUTH_METHOD_OAUTH2: BASE_REQUIRED_CONFIG_KEYS + [
+        'ns_access_token',
+        'ns_refresh_token',
+        'ns_client_id',
+        'ns_client_secret'
+    ]
+}
+
 CONFIG = {
     'ns_account': None,
+    'ns_auth_method': None,
     'ns_consumer_key': None,
     'ns_consumer_secret': None,
     'ns_token_key': None,
     'ns_token_secret': None,
+    'ns_client_id': None,
+    'ns_client_secret': None,
+    'ns_access_token': None,
+    'ns_refresh_token': None,
     'start_date': None
 }
+
+
+def required_config_keys(raw_config):
+    """Return required keys for the selected authentication method."""
+    auth_method = (raw_config or {}).get('ns_auth_method') or netsuite.AUTH_METHOD_TBA
+
+    if auth_method not in REQUIRED_CONFIG_KEYS_BY_AUTH_METHOD:
+        raise SymonException(
+            f'Unknown NetSuite authentication method: {auth_method}.',
+            'netSuite.NetSuiteUnknownAuthMethod'
+        )
+
+    return REQUIRED_CONFIG_KEYS_BY_AUTH_METHOD[auth_method]
 
 REPLICATION_KEY = ["lastModifiedDate", "LastModifiedDate", "LastModDate"]
 
@@ -77,7 +107,7 @@ def stream_is_selected(mdata):
 
 
 # pylint: disable=undefined-variable
-def create_property_schema(field, mdata):
+def create_property_schema(field, mdata, suiteql_oauth=False):
     field_name = field['name']
     field_name_to_write = field['displayName']
 
@@ -88,7 +118,7 @@ def create_property_schema(field, mdata):
         mdata = metadata.write(
             mdata, ('properties', field_name_to_write), 'inclusion', 'available')
 
-    property_schema = netsuite.field_to_property_schema(field)
+    property_schema = netsuite.field_to_property_schema(field, suiteql_oauth=suiteql_oauth)
 
     return property_schema, mdata
 
@@ -225,6 +255,8 @@ def do_discover(ns):
     # For each Object describe it, loop its fields and build a schema
     entries = []
 
+    suiteql_oauth = ns.ns_auth_method == netsuite.AUTH_METHOD_OAUTH2
+
     for sobject_name in objects_to_discover:
 
         fields = ns.describe(sobject_name)
@@ -241,7 +273,7 @@ def do_discover(ns):
             field_name = f['displayName']
 
             property_schema, mdata = create_property_schema(
-                f, mdata)
+                f, mdata, suiteql_oauth=suiteql_oauth)
 
             if ns.select_fields_by_default:
                 mdata = metadata.write(
@@ -291,10 +323,11 @@ def do_discover(ns):
 
 
 def main_impl():
-    args = singer_utils.parse_args(REQUIRED_CONFIG_KEYS)
+    # Parse first, then validate authentication-specific keys.
+    args = singer_utils.parse_args([])
+    singer_utils.check_config(args.config, required_config_keys(args.config))
 
     CONFIG.update(args.config)
-    LOGGER.debug(f"NetSuite CONFIG IS {json.dumps(CONFIG)}")
 
     error_info = None
     ns = None
@@ -306,9 +339,14 @@ def main_impl():
                       ns_token_secret=CONFIG.get('ns_token_secret'),
                       is_sandbox=CONFIG.get('is_sandbox'),
                       default_start_date=CONFIG.get('start_date'),
-                      select_fields_by_default=CONFIG.get('select_fields_by_default'), )
+                      select_fields_by_default=CONFIG.get('select_fields_by_default'),
+                      ns_auth_method=CONFIG.get('ns_auth_method'),
+                      ns_client_id=CONFIG.get('ns_client_id'),
+                      ns_access_token=CONFIG.get('ns_access_token'),
+                      ns_refresh_token=CONFIG.get('ns_refresh_token'),
+                      ns_client_secret=CONFIG.get('ns_client_secret'))
         try:
-            ns.connect_tba()
+            ns.connect()
         except (requests.exceptions.ConnectionError) as e:
             message = str(e)
             if 'Name or service not known' in message or 'nodename nor servname provided, or not known' in message:
@@ -372,7 +410,7 @@ def main():
     except TapNetSuiteQuotaExceededException as e:
         LOGGER.critical(e)
         sys.exit(2)
-    except TapNetSuiteException as e:
+    except (TapNetSuiteException, SymonException) as e:
         LOGGER.critical(e)
         sys.exit(1)
     except Exception as e:
